@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick by Prime</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4e7d1,#15110d);--ink:light-dark(#1d1915,#f4ead8);--soft:light-dark(#6b5e4e,#b3a58f);--line:light-dark(#dccab0,#3a3027);--zone:light-dark(#fbf4e8,#211a14);--brick:light-dark(#b13a1c,#e0603f);--teal:light-dark(#0f6f78,#3fb3bd);--gold:#f0b400;
+--p2:#2f6bd8;--p3:#d6372b;--p5:#1d9a5b;--p7:#c98f00;--p11:#7a5af5;--p13:#0a9aaa;--p17:#d6409f;--p19:#5b6b8a;--p23:#e46a1a;--p29:#7f8f1f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:1240px;margin:0 auto;padding:0 14px 30px}
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding:16px 0 6px}
+h1{font-size:clamp(30px,6vw,48px);line-height:1;font-weight:900;margin:0;color:var(--brick)}
+nav{display:flex;gap:6px}
+button{font:inherit;color:inherit;cursor:pointer}
+nav button,.btn{font-weight:800;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid var(--ink);background:transparent}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.btn.main{background:var(--brick);border-color:var(--brick);color:#fff;font-size:20px;min-height:56px;padding:0 32px}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.game{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.game{grid-template-columns:minmax(0,1fr)}}
+.hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:8px;margin-bottom:8px}
+.hud .k{font-size:12px;color:var(--soft);font-weight:600}.hud .v{font-size:clamp(19px,6vw,26px);font-weight:900;line-height:1}
+.combo{font-size:26px;font-weight:900;color:var(--brick);transition:transform .1s}
+.combo.pop{transform:scale(1.35)}
+.well{position:relative;height:min(52vh,460px);min-height:300px;background:var(--zone);border:3px solid var(--ink);border-radius:10px;overflow:hidden;display:flex;flex-direction:column-reverse;padding:6px;gap:4px}
+.well.shake{animation:shake .25s}
+.danger{position:absolute;left:0;right:0;top:0;height:6px;background:var(--brick);opacity:0;transition:opacity .3s}
+.blk{flex:none;height:calc((100% - 50px)/10);min-height:30px;border-radius:6px;background:var(--line);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:22px;position:relative;transition:transform .15s}
+.blk.cur{background:var(--ink);color:var(--bg);font-size:28px;transform:scale(1.02)}
+.blk .chips{display:flex;gap:3px}
+.blk .chips i{width:10px;height:18px;border-radius:2px}
+.blk.prime.cur{box-shadow:0 0 0 3px var(--gold) inset}
+.tip{position:fixed;transform:translate(-50%,-100%);background:var(--ink);color:var(--bg);font-weight:800;font-size:14px;padding:4px 10px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:60;animation:tipUp 1.1s ease-out forwards}
+@keyframes tipUp{0%{opacity:0;transform:translate(-50%,-80%)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-260%)}}
+.tray button.owned{animation:ownA .5s 2}
+@keyframes ownA{50%{transform:translateY(-6px)}}
+.boom{position:absolute;left:50%;bottom:20px;font-weight:900;font-size:24px;color:var(--brick);pointer-events:none;animation:up .8s forwards;transform:translateX(-50%);white-space:nowrap}
+@keyframes up{to{transform:translate(-50%,-90px);opacity:0}}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow-y:auto;text-align:center;padding:12px;background:color-mix(in srgb,var(--zone) 92%,transparent);z-index:2}
+.overlay[hidden]{display:none}
+.overlay .big{font-size:clamp(24px,7vw,40px);font-weight:900;line-height:1.05}
+.overlay p{margin:0;max-width:30ch;color:var(--soft)}
+.pad{margin-top:12px}
+.boosts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.bst{min-height:48px;border-radius:10px;border:2px solid var(--teal);background:transparent;color:var(--teal);font-weight:900;font-size:clamp(13px,3.8vw,16px);white-space:nowrap;padding:0 6px}
+.bst b{display:inline-block;min-width:24px;border-radius:12px;background:var(--teal);color:var(--bg);padding:0 6px;margin-left:4px}
+.bst:disabled{opacity:.4;cursor:default}
+.bst.on{background:var(--teal);color:var(--bg);opacity:1}.bst.on b{background:var(--bg);color:var(--teal)}
+.blk .tag{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:900;letter-spacing:0;background:var(--teal);color:#fff;border-radius:4px;padding:1px 6px}
+.blk.boost{box-shadow:0 0 0 3px var(--teal) inset}
+.well.slowmo{box-shadow:0 0 0 4px var(--teal) inset}
+.gem small{display:block;font-size:13px;font-weight:700;opacity:.8;line-height:1.1}
+.gem{width:100%;min-height:58px;border:0;border-radius:10px;background:var(--gold);color:#2a1c00;font-weight:900;font-size:clamp(17px,5vw,20px);line-height:1.15;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2);margin-bottom:10px}
+.tray{display:flex;flex-wrap:wrap;gap:7px}
+.tray button{min-width:50px;min-height:50px;border:0;border-radius:7px;color:#fff;font-weight:900;font-size:18px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
+.tray.many button{min-width:44px;min-height:44px;font-size:16px}
+.tray button.new{animation:glow 1s 2}
+@keyframes glow{50%{transform:scale(1.25)}}
+.side h2{font-size:22px;margin:0 0 6px}
+.side p{margin:0 0 10px;color:var(--soft);max-width:46ch}
+.how{display:grid;gap:10px;margin:10px 0 16px}
+.how div{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center}
+.how b{display:flex;align-items:center;justify-content:center;height:44px;border-radius:7px;color:#fff;font-weight:900;font-size:18px}
+.star{position:absolute;inset:0;z-index:3;overflow:auto;background:var(--zone);border:4px solid var(--gold);border-radius:8px;padding:10px 12px}
+.star[hidden]{display:none}
+.star h2{margin:0;font-size:24px}
+.sgrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;margin:10px 0}
+.overlay .btn.main{min-height:50px;font-size:18px;padding:0 24px}
+@media(max-height:760px){.overlay p{font-size:14px}}
+@media(max-width:820px){.star{position:fixed;inset:0;z-index:50;border-radius:0;border-width:6px;padding:16px;display:flex;flex-direction:column;justify-content:safe center}.star[hidden]{display:none}.star .sgrid button{height:42px;font-size:12px}}
+.sgrid button{height:34px;border-radius:5px;border:0;background:var(--line);color:var(--soft);font-size:11px;font-weight:600;padding:0}
+.sgrid button.g{background:var(--bg);color:var(--ink);box-shadow:0 0 0 2px var(--gold) inset;font-weight:900}
+.sgrid button.on{background:var(--gold);color:#2a1c00}
+.sgrid button:disabled{cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.stimer{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}.stimer div{height:100%;background:var(--gold)}
+.sres{font-weight:800;min-height:28px}
+.hall{display:grid;gap:10px;margin-top:12px}
+.hrow{background:var(--zone);border:2px solid var(--line);border-radius:8px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.hrow.myst{border-color:var(--gold)}
+.dots{display:flex;gap:2px;flex-wrap:wrap;margin-top:4px}.dots i{width:7px;height:12px;border-radius:2px;background:var(--line)}.dots i.on{background:var(--gold)}
+.pts{font-size:22px;font-weight:900;text-align:end}
+.note{font-size:13px;color:var(--soft)}
+.mbars{display:grid;gap:8px;margin:10px 0;max-width:640px}
+.mbar{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px}
+.mbar .t{height:24px;background:var(--line);border-radius:4px;overflow:hidden}.mbar .t div{height:100%;background:var(--brick)}
+.mgrid{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.mgrid button{min-width:44px;height:44px;border:0;border-radius:6px;color:#fff;font-weight:900;font-size:14px;padding:0 6px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.22)}
+.mgrid button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.mdet{margin-top:12px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 4.5em;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.prow .bricks{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.prow .bricks i{font-style:normal;min-width:30px;height:26px;border-radius:4px;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.prow .bricks i.g{box-shadow:0 0 0 2px var(--gold) inset}
+.prow .bricks span{color:var(--soft);font-size:13px}
+.prow .c{text-align:end;font-weight:800}
+.ovIn{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+#copyMsg:empty{display:none}
+.diff{display:flex;gap:6px;flex-wrap:nowrap;justify-content:center;max-width:100%}
+.diff button{min-height:42px;padding:0 9px;font-size:14px;white-space:nowrap;border-radius:8px;border:2px solid var(--ink);background:transparent;font-weight:800}
+.diff button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.diff[hidden]{display:none}
+a{color:var(--teal);font-weight:700}
+.qr{display:inline-block;background:#fff;padding:4px;border-radius:8px;margin:6px 0}
+.addr{font:600 13px/1.4 ui-monospace,Menlo,monospace;word-break:break-all;background:var(--zone);border:2px solid var(--line);border-radius:8px;padding:8px;margin:6px 0}
+footer{margin-top:24px;padding-top:12px;border-top:2px solid var(--line)}
+.nextb{display:flex;align-items:center;gap:8px;justify-content:center}
+.nextb{flex-direction:column;gap:0}.nextb b{background:var(--line);border-radius:6px;padding:2px 10px;font-size:18px;font-weight:900;min-width:52px;text-align:center}
+.top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+nav button,#snd{white-space:nowrap}
+@media(max-width:560px){header{gap:10px}.top{width:100%;flex-wrap:nowrap}nav{flex:1;min-width:0}nav button,#snd{flex:1;padding:0 6px;font-size:14px;min-height:42px;min-width:0}#snd{flex:0 0 auto}}
+.btn.small{min-height:40px;padding:0 12px;font-size:14px}
+.blk.cur.hit{animation:squash .14s}
+@keyframes squash{50%{transform:scale(1.08,.86)}}
+.well.flash::after{content:"";position:absolute;inset:0;background:var(--gold);opacity:.35;animation:fade .25s forwards;pointer-events:none}
+@keyframes fade{to{opacity:0}}
+.pt{position:absolute;width:10px;height:8px;border-radius:2px;pointer-events:none;animation:fly .55s ease-out forwards;z-index:1}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+.call{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:clamp(34px,9vw,54px);font-weight:900;color:var(--brick);text-shadow:0 3px 0 var(--zone);pointer-events:none;animation:callA .9s forwards;z-index:1}
+@keyframes callA{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.1);opacity:1}70%{opacity:1}100%{transform:scale(1);opacity:0}}
+.tray button.hint,.gem.hint{animation:hintA .8s infinite}
+@keyframes hintA{50%{transform:scale(1.15);box-shadow:0 0 0 4px var(--gold)}}
+.ovb{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.stats{display:flex;gap:6px 14px;justify-content:center;flex-wrap:wrap}
+.stats div{display:flex;align-items:baseline;gap:4px}.stats b{font-size:17px;font-weight:900;line-height:1.2}.stats span{font-size:12px;color:var(--soft)}
+.coll{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 14px}
+.coll i{width:30px;height:24px;border-radius:4px;font-style:normal;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px dashed var(--line);color:var(--soft)}
+.coll i.got{border:0;color:#fff}
+.tipbar{position:absolute;left:8px;right:8px;top:8px;z-index:1;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 12px;font-weight:700;font-size:15px;line-height:1.3;text-align:center;pointer-events:none}
+.gtoast{position:absolute;left:50%;top:52px;transform:translateX(-50%);z-index:3;background:var(--gold);color:#2a1c00;border-radius:8px;padding:6px 12px;font-weight:800;font-size:15px;white-space:nowrap;pointer-events:none}
+.goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin:8px 0 14px}
+.goals div{border:2px dashed var(--line);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--soft);line-height:1.3}
+.goals div b{display:block;font-size:13px;color:var(--ink)}
+.goals div.got{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 18%,transparent)}
+.board{margin:6px 0 12px;font-size:14px}.board ol{margin:4px 0;padding-left:26px}.board li{padding:1px 0}.board li.me{font-weight:900;color:var(--brick)}
+.ovB{margin:8px auto 0;max-width:280px;text-align:start}
+.boom.pair{bottom:60px;color:var(--teal)}
+.ghostL{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin:-2px 0 6px;color:var(--soft)}
+.ghostL .gb{flex:1;height:8px;background:var(--line);border-radius:4px;position:relative;overflow:hidden}
+.ghostL .gb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.ghostL .gb i.g{background:color-mix(in srgb,var(--soft) 55%,transparent)}.ghostL .gb i.y{background:var(--brick);height:50%;top:25%}
+.ghostL.ahead b{color:var(--p5)}.ghostL.behind b{color:var(--brick)}
+.skins{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.skins button{min-height:44px;padding:4px 10px;border-radius:8px;border:2px solid var(--ink);background:transparent;font-weight:800;font-size:13px;display:flex;align-items:center;gap:6px}
+.skins button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.skins button:disabled{opacity:.5;border-style:dashed}
+.skins button i{width:18px;height:18px;border-radius:4px;display:inline-block}
+.well[data-skin=stone]{background:#5c5650}.well[data-skin=stone] .blk{background:#a39a90;color:#1d1915;border-bottom:4px solid #6e665e}.well[data-skin=stone] .blk.cur{background:#ece4d8;color:#1d1915}
+.well[data-skin=neon]{background:#0a0a16}.well[data-skin=neon] .blk{background:rgba(63,179,189,.08);color:#bff6ff;border:2px solid #3fb3bd;text-shadow:0 0 8px #3fb3bd}.well[data-skin=neon] .blk.cur{border-color:#ff4fd8;color:#fff;text-shadow:0 0 10px #ff4fd8;background:rgba(255,79,216,.12)}
+.well[data-skin=gold]{background:#2a1c00}.well[data-skin=gold] .blk{background:linear-gradient(#ffe48a,#d99e00);color:#2a1c00}.well[data-skin=gold] .blk.cur{background:linear-gradient(#fff6cc,#ffd34d);color:#2a1c00}
+.well[data-skin=sky]{background:radial-gradient(circle at 20% 30%,#fff 1px,transparent 1.5px) 0 0/37px 41px,radial-gradient(circle at 70% 60%,#cfd6ff 1px,transparent 1.5px) 0 0/53px 47px,#11142a}.well[data-skin=sky] .blk{background:rgba(255,255,255,.08);color:#e8ecff;border:1px solid #6d7bd8}.well[data-skin=sky] .blk.cur{background:#e8ecff;color:#11142a}
+.pick{gap:6px}.pick button{min-width:44px;min-height:40px;border-radius:6px;border:0;color:#fff;font-weight:800;font-size:14px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.pick button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.pick button:disabled{opacity:.35;cursor:default}
+.slots i{width:44px;height:34px;font-size:14px}
+.tip{}@media(prefers-reduced-motion:reduce){.tip{animation:none;transform:translate(-50%,-140%)}.tray button.owned{animation:none;outline:3px solid var(--gold)}.well.shake,.boom,.tray button.new,.blk.cur.hit,.call,.tray button.hint,.gem.hint{animation:none}.boom,.pt,.call,.well.flash::after{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Brick by Prime</h1>
+  <div class="top"><button class="btn small" id="snd" aria-pressed="true" aria-label="Sound on or off">Sound</button>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-v="play">Play</button>
+    <button role="tab" aria-selected="false" data-v="hall">Star hall</button>
+    <button role="tab" aria-selected="false" data-v="map">Stack map</button>
+  </nav></div>
+</header>
+
+<section class="view on" id="v-play">
+  <div class="game">
+    <div>
+      <div class="hud">
+        <div><div class="k" id="floorK">Score</div><div class="v" id="score">0</div></div>
+        <div style="text-align:center"><div class="nextb"><span class="k">Next</span><b id="next">–</b></div><div class="combo" id="combo"></div></div>
+        <div style="text-align:end"><div class="k" id="bestK">Best</div><div class="v" id="best">0</div></div>
+      </div>
+      <div class="ghostL" id="ghost" hidden></div>
+      <div class="well" id="well">
+        <div class="danger" id="danger"></div>
+        <div class="tipbar" id="tipbar" role="status" hidden></div>
+<div class="star" id="star" hidden>
+        <div class="row" style="justify-content:space-between"><h2>Star round</h2><span class="note" id="sinfo">Link 3 to 6 gold stars</span></div>
+        <div class="stimer"><div id="sbar"></div></div>
+        <div class="sgrid" id="sgrid"></div>
+        <div class="row"><button class="btn main" id="lock" disabled>Lock it in</button><button class="btn" id="sclear">Clear</button><button class="btn" id="skip">Skip</button></div>
+        <div class="sres" id="sres" aria-live="polite"></div>
+        </div>
+        <div class="overlay" id="ov"><div class="ovIn">
+          <div class="big" id="ovT">Smash the tower</div>
+          <p id="ovP">Tap bricks that divide the bottom block. Grab primes as gems.</p>
+          <div class="ovb"><button class="btn main" id="go">Play</button><button class="btn" id="sumGo">Sum mode</button><button class="btn" id="daily">Daily tower (Normal)</button><button class="btn" id="copy" hidden>Copy my result</button></div>
+          <p class="note" id="copyMsg"></p>
+          <div class="diff" id="diff" role="group" aria-label="Difficulty"><button data-d="easy">Easy ×1</button><button data-d="normal">Normal ×2</button><button data-d="hard">Hard ×3</button></div>
+          <div class="stats" id="ovS"></div>
+          <div class="board ovB" id="ovB" hidden></div>
+          </div>
+        </div>
+      </div>
+      <div class="pad">
+        <div class="boosts"><button class="bst" id="bSlow" disabled>Slow tower <b id="nSlow">0</b></button><button class="bst" id="bAuto" disabled>Auto taps <b id="nAuto">0</b></button></div>
+        <button class="gem" id="gem">Grab a gem<small>a prime you don't own</small></button>
+        <div class="tray" id="tray"></div>
+      </div>
+    </div>
+    <div class="side">
+      <h2>How to play</h2>
+      <div class="how">
+        <div><b style="background:var(--p2)">2</b><span>The tower grows. Smash the bottom block by tapping bricks that go into it.</span></div>
+        <div><b style="background:var(--gold);color:#2a1c00">7</b><span>Can't break it? It holds a prime you don't own yet. Grab the gem: under 100 it joins your tray, and every new one fills your collection.</span></div>
+        <div><b style="background:var(--brick)">×4</b><span>Hit fast and clean to build your combo. A wrong brick drops an extra block on the tower. Grab a gem you already own and it just shows you the brick, no penalty. Clear the whole tower for a big bonus.</span></div>
+        <div><b style="background:var(--teal)">+</b><span>Blocks marked SLOW or AUTO give you a booster when you smash them, up to 3 of each. Past that they turn into bonus points. Slow tower halves the drop speed for 10 seconds. Auto taps smash the next 5 blocks for you. Keys S and A use them.</span></div>
+        <div><b style="background:var(--teal)">Σ</b><span>Sum mode: every block is even. Tap one prime and its partner fills the rest, like 20 = 7 + 13. If what's left isn't prime, it's a miss.</span></div>
+        <div><b style="background:var(--ink);color:var(--bg)">★</b><span>Every 20 blocks you climb a floor and get a star round: link gold stars into a constellation. The rarer the shape, the bigger the score.</span></div>
+      </div>
+      <h2>Starting bricks</h2>
+      <p class="note" id="loadN"></p>
+      <div class="coll slots" id="slots"></div>
+      <div class="coll pick" id="pick"></div>
+      <h2>Your brick collection</h2>
+      <p class="note" id="collN"></p>
+      <div class="coll" id="coll"></div>
+      <h2>Goals</h2>
+      <p class="note" id="goalN"></p>
+      <div class="goals" id="goals"></div>
+      <h2>Brick looks</h2>
+      <p class="note">Earn goals to unlock new looks for the tower.</p>
+      <div class="skins" id="skins"></div>
+      <h2>Daily tower</h2>
+      <p>Everyone gets the same tower each day, with the plain 2, 3, 5 and 7 start. A ghost bar races you against the day's top player, or your own best if you're first. Beat your score, then copy your result to show friends.</p>
+      <p class="note" id="streakN"></p>
+      <h3 style="margin:10px 0 0">Today's board</h3>
+      <div class="board" id="board"><p class="note">Loading.</p></div>
+      <h2 id="support">Support the game</h2>
+      <p>Enjoying Brick by Prime? You can tip in Bitcoin. Scan the code with a Bitcoin wallet, or copy the address.</p>
+      <div class="qr"><svg role="img" aria-label="QR code for the Bitcoin address" style="width:156px;height:156px;display:block" xmlns="http://www.w3.org/2000/svg" width="156" height="156" class="segno"><g transform="scale(4)"><path fill="#fff" d="M0 0h39v39h-39z"/><path class="qrline" stroke="#000" d="M3 3.5h7m1 0h1m1 0h1m1 0h2m2 0h2m3 0h2m3 0h7m-33 1h1m5 0h1m1 0h1m1 0h2m1 0h2m3 0h2m1 0h2m1 0h1m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m1 0h3m2 0h4m2 0h1m1 0h1m4 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m3 0h3m1 0h3m1 0h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m2 0h2m2 0h3m4 0h1m3 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m3 0h1m1 0h5m2 0h1m2 0h2m2 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-24 1h5m1 0h2m1 0h1m-19 1h1m2 0h8m1 0h1m1 0h1m1 0h2m6 0h2m2 0h1m1 0h3m-32 1h2m2 0h1m1 0h1m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m2 0h2m1 0h1m2 0h1m-29 1h1m1 0h2m1 0h2m4 0h3m1 0h2m3 0h2m1 0h1m2 0h3m1 0h3m-33 1h4m3 0h1m1 0h2m1 0h2m2 0h1m1 0h1m3 0h3m2 0h1m2 0h1m-31 1h1m2 0h1m1 0h3m1 0h1m2 0h2m3 0h1m2 0h1m2 0h1m1 0h2m5 0h1m-33 1h2m3 0h1m1 0h1m1 0h4m1 0h1m3 0h4m1 0h2m2 0h1m3 0h1m-30 1h3m1 0h1m1 0h3m2 0h3m2 0h2m2 0h1m2 0h4m1 0h1m-27 1h1m3 0h1m2 0h1m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m4 0h2m-31 1h3m3 0h1m1 0h1m1 0h4m1 0h2m5 0h2m1 0h4m3 0h1m-30 1h2m2 0h4m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m3 0h3m1 0h3m-33 1h1m2 0h5m2 0h1m1 0h1m1 0h6m1 0h3m1 0h1m2 0h3m1 0h1m-33 1h1m3 0h2m2 0h1m1 0h1m13 0h1m1 0h1m1 0h4m-31 1h1m3 0h4m2 0h1m1 0h1m1 0h2m1 0h2m4 0h1m6 0h1m-32 1h3m1 0h2m1 0h1m1 0h2m2 0h2m5 0h1m2 0h1m4 0h1m-29 1h1m2 0h1m2 0h1m2 0h1m1 0h2m1 0h1m2 0h2m1 0h1m1 0h2m2 0h2m1 0h1m1 0h2m-33 1h1m6 0h1m1 0h1m1 0h2m2 0h1m1 0h3m3 0h2m1 0h3m1 0h1m1 0h1m-33 1h2m1 0h4m1 0h1m5 0h1m3 0h2m4 0h6m1 0h2m-25 1h4m3 0h1m1 0h1m5 0h2m3 0h1m1 0h1m-31 1h7m1 0h1m3 0h1m2 0h3m1 0h3m1 0h2m1 0h1m1 0h2m1 0h1m-32 1h1m5 0h1m1 0h1m2 0h1m2 0h1m1 0h4m4 0h1m3 0h5m-33 1h1m1 0h3m1 0h1m1 0h1m3 0h1m2 0h3m4 0h8m-30 1h1m1 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h2m2 0h1m2 0h1m3 0h4m-33 1h1m1 0h3m1 0h1m2 0h1m1 0h3m1 0h1m1 0h4m2 0h3m2 0h1m1 0h3m-33 1h1m5 0h1m3 0h1m7 0h2m3 0h1m2 0h3m1 0h3m-33 1h7m1 0h5m1 0h2m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1"/></g></svg></div>
+      <div class="addr" id="btcAddr">bc1qdhjgf7w8avpp800yh7y2thza48p9g9a5g0hul2</div>
+      <button class="btn small" id="btcCopy">Copy address</button> <span class="note" id="btcMsg"></span>
+      <p class="note">Send Bitcoin only, on the Bitcoin network. Tips are optional and go to the game's maker.</p>
+      <p class="note">On a keyboard: number keys tap the first nine bricks, space grabs a gem.</p>
+      <p class="note">Ideas for the game? <a href="mailto:rsardinifb@gmail.com?subject=Brick%20by%20Prime%20suggestion">Send a suggestion</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-hall">
+  <h2 style="margin:12px 0 4px">Star hall</h2>
+  <p class="note" id="hallNote">Loading.</p>
+  <div class="hall" id="hall"></div>
+</section>
+
+<section class="view" id="v-map">
+  <h2 style="margin:12px 0 4px">Stack map</h2>
+  <p class="note">Every number breaks into the same bricks however you tap. What changes is the order. This map shows the orders players pick.</p>
+  <p class="note" id="mapNote">Loading.</p>
+  <div class="mbars" id="mbars"></div>
+  <h3 style="margin:16px 0 4px">Numbers smashed</h3>
+  <p class="note">Each tile is coloured by the brick players tap first. Tap a tile to see every path used on it.</p>
+  <div class="mgrid" id="mgrid"></div>
+  <div id="mdet" class="mdet"></div>
+  <h3 style="margin:16px 0 4px">Sum mode pairs</h3>
+  <p class="note">Most even numbers can be split into two primes in more than one way: 30 is 7 + 23, 11 + 19 or 13 + 17. This shows which split players pick.</p>
+  <p class="note" id="sumNote">Loading.</p>
+  <div class="mbars" id="sbars"></div>
+</section>
+
+<footer class="note"><p style="margin:0 0 6px" id="visitN"></p><p style="margin:0 0 6px">Have an idea for the game? Send a suggestion to <a href="mailto:rsardinifb@gmail.com?subject=Brick%20by%20Prime%20suggestion">rsardinifb@gmail.com</a>. Want to help? <a href="#support">Support the game</a>.</p>Constellations you lock in, the order you tap bricks, the prime pairs you pick in sum mode, your daily tower score and pace, and a count of your visits are saved with no name to shared boards, where they help a search for patterns in the primes.</footer>
+</main>
+
+<script>
+// ---------- shared data outside Claude ----------
+// Paste your Firebase web config between the braces to turn on the shared boards, for example:
+// window.BBP_FIREBASE={apiKey:"...",authDomain:"...",projectId:"...",appId:"..."};
+// Left empty, the game still works and keeps each player's data on their own device.
+window.BBP_FIREBASE=null;
+if(window.BBP_FIREBASE&&!window.claude){
+  const base='https://www.gstatic.com/firebasejs/10.12.2/';let ready=null;
+  const init=()=>ready||(ready=(async()=>{const app=await import(base+'firebase-app.js'),auth=await import(base+'firebase-auth.js'),fs=await import(base+'firebase-firestore.js');
+    const a=app.initializeApp(window.BBP_FIREBASE),cred=await auth.signInAnonymously(auth.getAuth(a));return{uid:cred.user.uid,db:fs.getFirestore(a),fs}})());
+  window.claude={use:async n=>{let r;try{r=await init()}catch(e){return null}
+    if(n=='user')return{id:async()=>r.uid};
+    if(n=='db')return{collection:c=>({onSnapshot:(cb,err)=>r.fs.onSnapshot(r.fs.collection(r.db,c),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:{fromCache:s.metadata.fromCache}}),err)}),
+      doc:p=>({set:v=>r.fs.setDoc(r.fs.doc(r.db,...p.split('/')),v)})};
+    return null}};
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// primes up to 2 million
+const N=2000000,comp=new Uint8Array(N+1);comp[0]=comp[1]=1;
+for(let i=2;i*i<=N;i++)if(!comp[i])for(let j=i*i;j<=N;j+=i)comp[j]=1;
+const SP=[];for(let i=2;i<=100000;i++)if(!comp[i])SP.push(i);
+const isP=n=>n>1&&n<=N&&!comp[n];
+const named={2:'--p2',3:'--p3',5:'--p5',7:'--p7',11:'--p11',13:'--p13',17:'--p17',19:'--p19',23:'--p23',29:'--p29'};
+const extra=['#9b4d8a','#3d7d4f','#a8662a','#4a5fb0','#b0475a','#2f8a8a','#8a7a2a','#6a4fa0'];
+const colr=p=>named[p]?'var('+named[p]+')':extra[(p*7)%extra.length];
+
+// sound and touch
+let ac=null,mute=false;try{mute=localStorage.getItem('bbp-mute')=='1'}catch(e){}
+function beep(f,d,type,vol){if(mute)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'square';o.frequency.value=f*(0.96+Math.random()*0.08);g.gain.setValueAtTime(vol||.06,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function chord(fs,d){fs.forEach((f,i)=>setTimeout(()=>beep(f,d,'triangle',.05),i*60))}
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const calm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+function sndLabel(){$('snd').textContent=mute?'Muted':'Sound';$('snd').setAttribute('aria-pressed',!mute)}
+$('snd').addEventListener('click',()=>{mute=!mute;try{localStorage.setItem('bbp-mute',mute?'1':'0')}catch(e){}sndLabel();if(!mute)beep(660,.08)});
+
+// tabs
+let view='play';
+function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id=='v-'+v));if(v!='play'){if(v=='hall')renderHall();else renderMap();if(G&&!G.over&&!G.star&&!G.paused){G.paused=true;ovPause()}}}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+
+// saved on this device
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// ---------- goals ----------
+const GOALS=[['first','First smash','Smash your first block'],['b100','Century','Smash 100 blocks in one game'],['b250','Tower tamer','Smash 250 blocks in one game'],
+ ['c4','Warmed up','Reach a ×4 combo'],['c8','Top combo','Reach a ×8 combo'],['sweep','Clean sweep','Clear the whole tower'],['g10','Gem hunter','Grab 10 gems in one game'],
+ ['s10k','Five figures','Score 10,000 in one game'],['s100k','Six figures','Score 100,000 in one game'],['fn3','Climber','Reach floor 3 on Normal'],
+ ['fh5','Hard hat','Reach floor 5 on Hard'],['fh10','Skyscraper','Reach floor 10 on Hard'],['k25','Under 100','Collect all 25 primes under 100'],
+ ['card1','First card','Fill your first card'],['k100','Hundred bricks','Collect 100 bricks'],['star','Stargazer','Lock in a constellation'],
+ ['myst','Mystery shape','Find a mystery shape in a star round'],['boost','Both boosters','Use Slow tower and Auto taps in one game'],['slot','More room','Earn a new starting slot'],
+ ['sum50','Sum starter','Smash 50 blocks in one sum mode game'],['sumf5','Sum climber','Reach floor 5 in sum mode'],['day','Daily player','Play the daily tower'],['d3','3-day streak','Play the daily tower 3 days in a row'],['d7','7-day streak','Play the daily tower 7 days in a row']];
+let gotG=load('bbp-goals',{});if(!gotG||typeof gotG!='object'||Array.isArray(gotG))gotG={};
+let newG=[],toastQ=[],toastOn=false;
+function earn(id){const g=GOALS.find(x=>x[0]==id);if(!g||gotG[id])return;const n0=nGot();gotG[id]=Date.now();save('bbp-goals',gotG);newG.push(g[1]);if(G&&!G.over)toast('Goal: '+g[1]);
+  const un=SKINS.find(s=>s[2]>n0&&s[2]<=nGot());if(un){newG.push(un[1]+' look');if(G&&!G.over)toast('New look: '+un[1])}drawGoals();drawSkins()}
+function toast(t){toastQ.push(t);if(!toastOn)nextToast()}
+function nextToast(){const t=toastQ.shift();if(!t){toastOn=false;return}toastOn=true;const e=document.createElement('div');e.className='gtoast';e.textContent=t;$('well').appendChild(e);setTimeout(()=>{e.remove();nextToast()},1800)}
+function drawGoals(){const el=$('goals');if(!el)return;const n=GOALS.filter(g=>gotG[g[0]]).length;$('goalN').textContent=n+' of '+GOALS.length+' earned.';
+  el.innerHTML=GOALS.map(g=>'<div class="'+(gotG[g[0]]?'got':'')+'"><b>'+(gotG[g[0]]?'★ ':'')+esc(g[1])+'</b>'+esc(g[2])+'</div>').join('')}
+// ---------- brick looks ----------
+const SKINS=[['classic','Classic',0,'var(--line)'],['stone','Stone',3,'#a39a90'],['neon','Neon',8,'#3fb3bd'],['gold','Gold',15,'#f0b400'],['sky','Night sky',22,'#6d7bd8']];
+const nGot=()=>GOALS.filter(g=>gotG[g[0]]).length;
+let skin=load('bbp-skin','classic');
+function applySkin(){const s=SKINS.find(x=>x[0]==skin);if(!s||nGot()<s[2])skin='classic';const w=$('well');if(w){if(skin=='classic')delete w.dataset.skin;else w.dataset.skin=skin}}
+function drawSkins(){const el=$('skins');if(!el)return;const n=nGot();applySkin();
+  el.innerHTML=SKINS.map(s=>'<button data-s="'+s[0]+'" aria-pressed="'+(s[0]==skin)+'"'+(n<s[2]?' disabled':'')+'><i style="background:'+s[3]+'"></i>'+s[1]+(n<s[2]?' · '+s[2]+' goals':'')+'</button>').join('')}
+document.getElementById('skins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;skin=b.dataset.s;save('bbp-skin',skin);drawSkins();beep(520,.06)});
+// ---------- day streak ----------
+const ymd=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+function prevDay(n){const d=new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100);d.setDate(d.getDate()-1);return ymd(d)}
+function streakNow(){const s=load('bbp-streak',{}),t=ymd(new Date());if(!s||!s.last)return 0;return s.last==t||s.last==prevDay(t)?(+s.n||0):0}
+function markDay(day){let s=load('bbp-streak',{});if(!s||typeof s!='object')s={};if(s.last==day)return +s.n||1;if(s.last&&s.last>day)return +s.n||1;
+  s.n=(s.last==prevDay(day)?(+s.n||0):0)+1;s.last=day;s.best=Math.max(+s.best||0,s.n);save('bbp-streak',s);return s.n}
+function drawStreak(){const el=$('streakN');if(!el)return;const n=streakNow(),s=load('bbp-streak',{}),t=ymd(new Date());
+  el.textContent=n?'Your day streak: '+n+' day'+(n>1?'s':'')+(s.last==t?'. You\'ve played today.':'. Play today to keep it going.'):'Play the daily tower on days in a row to build a streak.'}
+// ---------- first-game tips ----------
+let tipT=0;
+function tip(t){const e=$('tipbar');if(!e)return;e.textContent=t;e.hidden=false;clearTimeout(tipT);tipT=setTimeout(()=>{e.hidden=true},6000)}
+function tipCheck(){if(!G||!G.first||G.sum||G.over||G.star)return;G.tips=G.tips||{};const b=G.stack[0];
+  if(b&&!G.tips.gem&&!G.tray.some(p=>b.rem%p==0)){G.tips.gem=1;tip('No brick fits? Grab a gem. It gives you a prime you don\'t own yet.')}
+  else if(!G.tips.combo&&G.combo>=2){G.tips.combo=1;tip('Fast, clean taps build your combo and multiply your points.')}}
+// difficulty: how fast blocks drop, and how much each point is worth
+const DIFF={easy:{name:'Easy',gap:5.5,min:2.6,shrink:.992,mult:1,grow:1.8},normal:{name:'Normal',gap:3.8,min:1.1,shrink:.978,mult:2,grow:1},hard:{name:'Hard',gap:2.8,min:.8,shrink:.972,mult:3,grow:.85}};
+{const o=+load('bbp-best2',0)||0;if(o&&!load('bbp-best-normal',0))save('bbp-best-normal',o)}
+let diff=load('bbp-diff','normal');if(!DIFF[diff])diff='normal';
+const bestKey=d=>'bbp-best-'+d;
+let best=+load(bestKey(diff),0)||0,games=+load('bbp-games',0)||0;
+function drawDiff(){if(typeof drawLoad=='function'&&$('slots'))try{drawLoad()}catch(e){}document.querySelectorAll('#diff button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d==diff));best=+load(bestKey(diff),0)||0;$('best').textContent=best.toLocaleString();$('bestK').textContent='Best · '+DIFF[diff].name}
+document.getElementById('diff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!DIFF[b.dataset.d])return;diff=b.dataset.d;save('bbp-diff',diff);drawDiff();beep(520,.06)});
+let coll=load('bbp-coll',[2,3,5,7]);if(!Array.isArray(coll))coll=[2,3,5,7];coll=coll.filter(p=>Number.isInteger(p)&&isP(p)&&p<100000);
+let cset=new Set(coll);
+const PR=[];for(let p=2;p<100000;p++)if(isP(p))PR.push(p);
+const ALL=PR.filter(p=>p<200);
+// card 1 is the 46 primes under 200; every card after holds the next 50 primes, so the cards never run out
+function card(k){const a=k==0?0:46+50*(k-1),b=k==0?46:a+50;return PR.slice(a,b)}
+function curCard(){for(let k=0;k<1500;k++)if(card(k).some(p=>!cset.has(p)))return k;return 0}
+// starting palette: Normal and Hard let you start with found primes under 100; higher floors earn more slots
+const SLOT={normal:2,hard:3},BASE4=[2,3,5,7];
+const bestFloor=d=>+load('bbp-bestfloor-'+d,0)||0;
+const slotsFor=d=>SLOT[d]?SLOT[d]+Math.min(4,Math.floor(bestFloor(d)/5)):0;
+function loadout(d){if(!SLOT[d])return[];let l=load('bbp-load-'+d,[]);if(!Array.isArray(l))l=[];
+  return[...new Set(l)].filter(p=>Number.isInteger(p)&&p<100&&!BASE4.includes(p)&&cset.has(p)).slice(0,slotsFor(d))}
+function drawLoad(){const d=diff,n=slotsFor(d),l=loadout(d);
+  if(!SLOT[d]){$('loadN').textContent='Pick Normal or Hard to choose extra bricks to start with. Easy always starts with 2, 3, 5 and 7.';$('slots').innerHTML='';$('pick').innerHTML='';return}
+  const nb=bestFloor(d),next=(Math.floor(nb/5)+1)*5;
+  $('loadN').textContent=DIFF[d].name+': '+l.length+' of '+n+' slots used'+(n<SLOT[d]+4?'. Reach floor '+next+' on '+DIFF[d].name+' to earn another slot.':'.')+' Tap a found brick to add or remove it. Changes start with your next game.';
+  $('slots').innerHTML=BASE4.concat(l).map(p=>'<i class="got" style="background:'+colr(p)+'">'+p+'</i>').join('')+Array.from({length:n-l.length},()=>'<i>+</i>').join('');
+  const av=PR.filter(p=>p<100&&!BASE4.includes(p)&&cset.has(p));
+  $('pick').innerHTML=av.length?av.map(p=>{const on=l.includes(p);return'<button data-p="'+p+'" style="background:'+colr(p)+'" aria-pressed="'+on+'"'+(!on&&l.length>=n?' disabled':'')+'>'+p+'</button>'}).join(''):'<p class="note">Find primes in play to fill these slots.</p>'}
+$('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SLOT[diff])return;const p=+b.dataset.p;let l=loadout(diff);
+  if(l.includes(p))l=l.filter(x=>x!=p);else if(l.length<slotsFor(diff))l.push(p);save('bbp-load-'+diff,l.sort((a,b)=>a-b));drawLoad();beep(600,.05)});
+function drawColl(){const k=curCard(),c=card(k),got=c.filter(p=>cset.has(p)).length;
+  if(PR.slice(0,25).every(p=>cset.has(p)))earn('k25');if(card(0).every(p=>cset.has(p)))earn('card1');if(cset.size>=100)earn('k100');
+  $('coll').innerHTML=c.map(p=>cset.has(p)?'<i class="got" style="background:'+colr(p)+'">'+p+'</i>':'<i>?</i>').join('');
+  drawLoad();$('collN').textContent='Card '+(k+1)+': '+got+' of '+c.length+' found'+(k?' · '+k+' card'+(k>1?'s':'')+' complete':'')+'. Finish a card to unlock bigger numbers.'}
+drawDiff();
+const today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+const dayName=n=>new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+
+// the tower's numbers come from a seed, so a daily tower is the same for everyone
+function rAt(seed,i,k){let t=(seed^Math.imul(i+1,0x9E3779B1)^Math.imul(k+7,0x85EBCA77))|0;t=(t+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+function numAt(i){const top=Math.round(Math.min(G.hi,G.lo+(G.hi-G.lo)*i/G.ramp));
+  if(G.sum)return 6+2*Math.floor(rAt(G.seed,i,2)*((top-6)/2+1));
+  if(rAt(G.seed,i,0)<.12){const w=G.want.filter(p=>p<=top);if(w.length&&rAt(G.seed,i,3)<.5)return w[Math.floor(rAt(G.seed,i,1)*w.length)];
+    const c=PR.slice(0,PR.findIndex(p=>p>top));return c[Math.floor(rAt(G.seed,i,1)*c.length)]}
+  return 2+Math.floor(rAt(G.seed,i,2)*(top-1))}
+const fac=n=>{const f=[];for(let p=2;p*p<=n;p+=(p==2?1:2))while(n%p==0){f.push(p);n/=p}if(n>1)f.push(n);return f};
+
+let G=null,raf=0,last=0,idle=0;
+const MAX=10;
+function fresh(daily,sum){const k=daily||sum?0:curCard(),c=card(k);
+  const range=sum?{lo:10,hi:200,ramp:150,want:[],card:0}:daily?{lo:20,hi:500,ramp:100,want:[],card:0}:{lo:k?Math.max(20,Math.round(c[0]*.5)):20,hi:k?c[c.length-1]+50:200,ramp:k?110:100,want:c.filter(p=>!cset.has(p)),card:k};
+  const dd=DIFF[daily?'normal':diff];
+  range.ramp=Math.round(range.ramp*dd.grow);
+  return{...range,diff:daily?'normal':diff,mult:dd.mult,min:dd.min,shrink:dd.shrink,gap0:dd.gap,floor:1,stack:[],tray:sum?[3,5,7]:BASE4.concat(daily?[]:loadout(diff)).sort((a,b)=>a-b),score:0,combo:1,streak:0,bestCombo:1,boosts:{slow:0,auto:0},slowT:0,autoN:0,autoAcc:0,gems:0,cleared:0,gap:dd.gap,clock:0,next:1,over:false,paused:false,star:false,newest:0,
+  seed:daily?daily*2654435761|0:(Math.random()*4294967296)|0,idx:0,daily:daily||0,sum:!!sum,first:games==0&&!sum}}
+function spawn(){const i=G.idx,n=numAt(G.idx++);if(G.sum){let add=0;for(const p of PR){if(p>=100||p>n-3)break;if(p>2&&!G.tray.includes(p)){G.tray.push(p);add=p}}if(add){G.tray.sort((a,b)=>a-b);G.newest=add}}const bt=rAt(G.seed,i,9)<.08?(rAt(G.seed,i,10)<.5?'slow':'auto'):null;G.stack.push(bt?{n,rem:n,chips:[],boost:bt}:{n,rem:n,chips:[]});G.peak=Math.max(G.peak||0,G.stack.length)}
+function drawBoosts(){if(!G||!G.boosts)return;const live=!G.over&&!G.paused&&!G.star;
+  $('nSlow').textContent=G.slowT>0?Math.ceil(G.slowT)+'s':G.boosts.slow;$('nAuto').textContent=G.autoN>0?G.autoN+' left':G.boosts.auto;
+  $('bSlow').disabled=!(live&&(G.slowT>0||G.boosts.slow>0));$('bAuto').disabled=!(live&&(G.autoN>0||G.boosts.auto>0));
+  $('bSlow').classList.toggle('on',G.slowT>0);$('bAuto').classList.toggle('on',G.autoN>0);$('well').classList.toggle('slowmo',G.slowT>0)}
+function render(){drawBoosts();tipCheck();
+  const w=$('well');[...w.querySelectorAll('.blk')].forEach(e=>e.remove());
+  G.stack.forEach((b,i)=>{const d=document.createElement('div');d.className='blk'+(i==0?' cur':'')+(i==0&&isP(b.rem)?' prime':'');
+    d.className+=b.boost?' boost':'';d.innerHTML=(b.boost?'<span class="tag">'+(b.boost=='slow'?'SLOW':'AUTO')+'</span>':'')+'<span>'+b.rem+'</span>'+(b.chips.length?'<span class="chips">'+b.chips.map(p=>'<i style="background:'+colr(p)+'"></i>').join('')+'</span>':'');w.appendChild(d)});
+  $('danger').style.opacity=G.stack.length>=MAX-2?1:0;
+  $('score').textContent=G.score.toLocaleString();$('floorK').textContent='Floor '+(G.floor||1)+' · '+(G.sum?'Sum · ':'')+DIFF[G.diff||'normal'].name;$('gem').hidden=!!G.sum;
+  $('combo').textContent=G.combo>1?'×'+G.combo:'';
+  $('next').textContent=G.over?'–':numAt(G.idx);
+  $('tray').innerHTML=G.tray.map(p=>'<button data-p="'+p+'" style="background:'+colr(p)+'"'+(p==G.newest?' class="new"':'')+' aria-label="Brick '+p+'">'+p+'</button>').join('');
+  if(G.newest){const k=G.newest;setTimeout(()=>{if(G&&G.newest==k)G.newest=0},900)}
+  $('tray').classList.toggle('many',G.tray.length>20);
+  $('gem').classList.remove('hint');
+  if(G.first&&G.cleared<20&&idle>3&&!G.over)hint();
+}
+function float(t){const e=document.createElement('div');e.className='boom';e.textContent=t;$('well').appendChild(e);setTimeout(()=>e.remove(),800)}
+function call(t){if(calm)return;const e=document.createElement('div');e.className='call';e.textContent=t;$('well').appendChild(e);setTimeout(()=>e.remove(),900)}
+function burst(color,n){if(calm)return;const c=$('well').querySelector('.blk.cur');if(!c)return;const x=c.offsetLeft+c.offsetWidth/2,y=c.offsetTop+c.offsetHeight/2;
+  for(let i=0;i<n;i++){const p=document.createElement('i');p.className='pt';const a=Math.random()*Math.PI*2,r=40+Math.random()*70;
+    p.style.cssText='left:'+x+'px;top:'+y+'px;background:'+color+';--dx:'+Math.cos(a)*r+'px;--dy:'+(Math.sin(a)*r-30)+'px;--r:'+(Math.random()*540-270)+'deg';$('well').appendChild(p);setTimeout(()=>p.remove(),560)}}
+function flash(){if(calm)return;const w=$('well');w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash');setTimeout(()=>w.classList.remove('flash'),260)}
+function squash(){const c=$('well').querySelector('.blk.cur');if(c)c.classList.add('hit')}
+const CALLS={3:'Nice!',5:'Hot streak!',8:'Prime time!'};
+function bump(){G.streak++;const old=G.combo;G.combo=Math.min(8,1+Math.floor(G.streak/3));G.bestCombo=Math.max(G.bestCombo,G.combo);if(G.combo>=4)earn('c4');if(G.combo>=8)earn('c8');
+  if(G.combo>old){const c=$('combo');c.classList.add('pop');setTimeout(()=>c.classList.remove('pop'),100);if(CALLS[G.combo]){call(CALLS[G.combo]);chord([523,659,784],.15)}}}
+function miss(why){if(why)float(why);G.streak=0;G.combo=1;beep(110,.25,'sawtooth');buzz(60);const w=$('well');w.classList.remove('shake');void w.offsetWidth;w.classList.add('shake');spawn();if(G.stack.length>MAX)gameOver();else render()}
+function clearBlock(bonus,color){burst(color||'var(--brick)',14);flash();const done=G.stack.shift();recordPath(done);if(done&&done.boost){if(G.boosts[done.boost]>=3){const bp=150*G.combo*G.mult;G.score+=bp;setTimeout(()=>{call('Booster bonus');float('+'+bp)},250)}else{G.boosts[done.boost]++;setTimeout(()=>call(done.boost=='slow'?'Slow booster!':'Auto booster!'),250)}chord([660,880,1100],.12)}if(done&&done.auto&&G.autoN>0)G.autoN--;G.cleared++;earn('first');if(G.cleared>=100)earn('b100');if(G.sum&&G.cleared>=50)earn('sum50');if(G.cleared>=250)earn('b250');G.gap=Math.max(G.min,G.gap*G.shrink);let pts=bonus*G.combo*G.mult;
+  if(!G.stack.length&&(G.peak||0)>=4){pts+=200*G.combo*G.mult;G.peak=0;call('Clean sweep!');earn('sweep');chord([523,659,784,1046],.2)}
+  G.score+=pts;if(G.score>=10000)earn('s10k');if(G.score>=100000)earn('s100k');float('+'+pts);beep(660+G.combo*60,.12);buzz(25);
+  if(!G.stack.length){spawn();G.next=G.clock+G.gap}
+  if(G.cleared%20==0){G.floor++;if(G.sum){if(G.floor>=5)earn('sumf5')}else if(G.diff=='normal'&&G.floor>=3)earn('fn3');if(G.diff=='hard'&&!G.sum){if(G.floor>=5)earn('fh5');if(G.floor>=10)earn('fh10')}G.gap=Math.min(G.gap0,G.gap*1.12);call('Floor '+G.floor+'!');if(G.sum){render();return}startStar();return}render()}
+function hit(p){if(!G||G.over||G.paused||G.star)return;const b=G.stack[0];if(!b)return;idle=0;
+  if(G.sum){const q=b.n-p;if(q>=2&&isP(q)){b.chips=[Math.min(p,q),Math.max(p,q)];b.rem=1;recordSum(b,p);bump();G.score+=10*G.combo*G.mult;beep(330+p*4,.06);buzz(12);
+      const e=document.createElement('div');e.className='boom pair';e.textContent=b.n+' = '+b.chips[0]+' + '+b.chips[1];$('well').appendChild(e);setTimeout(()=>e.remove(),800);clearBlock(25,colr(p))}
+    else miss(q<2?p+' is too big for '+b.n:b.n+' − '+p+' = '+q+', not a prime');return}
+  if(b.rem%p==0){b.rem/=p;b.chips.push(p);bump();G.score+=10*G.combo*G.mult;beep(330+p*4,.06);buzz(12);
+    if(b.rem==1)clearBlock(25,colr(p));else{burst(colr(p),6);render();squash()}}
+  else miss(p+' doesn\'t go into '+b.rem)}
+function grab(){if(!G||G.over||G.paused||G.star||G.sum)return;const b=G.stack[0];if(!b)return;idle=0;
+  const p=fac(b.rem).find(q=>!G.tray.includes(q));
+  if(p){if(p<100){G.tray.push(p);G.tray.sort((a,b)=>a-b);G.newest=p}G.gems++;if(G.gems>=10)earn('g10');b.chips.push(p);(b.g=b.g||[]).push(b.chips.length-1);b.rem/=p;bump();
+    const isNew=!cset.has(p);let done=false;if(isNew){const k=curCard();cset.add(p);coll.push(p);coll.sort((a,b)=>a-b);save('bbp-coll',coll);done=card(k).every(q=>cset.has(q));drawColl()}
+    call(done?'Card complete!':isNew?'New brick '+p+'!':'Gem '+p+'!');if(done)setTimeout(()=>float('Bigger numbers next game'),400);chord(done?[523,659,784,1046,1318]:[784,988,1175],.18);
+    if(b.rem==1)clearBlock(60,'var(--gold)');else{G.score+=30*G.combo*G.mult;burst('var(--gold)',8);render();squash()}}
+  else{const q=fac(b.rem).find(x=>G.tray.includes(x));tipFrom(q);beep(440,.08,'triangle')}}
+// no penalty: a label floats up off the brick you already own, so you know where to tap
+function tipFrom(p){const el=$('tray').querySelector('[data-p="'+p+'"]')||$('gem');const r=el.getBoundingClientRect();
+  const t=document.createElement('div');t.className='tip';t.textContent='You have '+p;t.style.left=(r.left+r.width/2)+'px';t.style.top=(r.top-6)+'px';document.body.appendChild(t);
+  el.classList.remove('owned');void el.offsetWidth;el.classList.add('owned');setTimeout(()=>{t.remove();el.classList.remove('owned')},1100)}
+$('tray').addEventListener('click',e=>{const b=e.target.closest('button');if(b)hit(+b.dataset.p)});
+$('gem').addEventListener('click',grab);
+function useSlow(){if(!G||G.over||G.paused||G.star||G.slowT>0||G.boosts.slow<1)return;G.boosts.slow--;G.slowT=10;G.usedS=1;if(G.usedA)earn('boost');call('Slow tower');beep(300,.3,'triangle');drawBoosts()}
+function useAuto(){if(!G||G.over||G.paused||G.star||G.autoN>0||G.boosts.auto<1)return;G.boosts.auto--;G.autoN=5;G.usedA=1;if(G.usedS)earn('boost');G.autoAcc=0;call('Auto taps');beep(900,.2,'triangle');drawBoosts()}
+$('bSlow').addEventListener('click',useSlow);$('bAuto').addEventListener('click',useAuto);
+// auto taps act for the player, so the blocks they touch are left out of the stack map
+function autoStep(){const b=G.stack[0];if(!b)return;b.auto=true;const p=G.sum?G.tray.find(x=>isP(b.n-x)):G.tray.find(x=>b.rem%x==0);if(p)hit(p);else grab()}
+addEventListener('keydown',e=>{if(view!='play'||!G)return;if(e.key=='s'||e.key=='S')useSlow();else if(e.key=='a'||e.key=='A')useAuto();else if(e.key==' '){e.preventDefault();grab()}else if(/^[1-9]$/.test(e.key)){const p=G.tray[+e.key-1];if(p)hit(p)}});
+function hint(){const b=G.stack[0];if(!b)return;const p=G.sum?G.tray.find(x=>isP(b.n-x)):G.tray.find(x=>b.rem%x==0);
+  if(p){const el=$('tray').querySelector('[data-p="'+p+'"]');if(el)el.classList.add('hint')}else $('gem').classList.add('hint')}
+function loop(ts){if(!G||G.over){raf=0;return}const dt=last?Math.min(.1,(ts-last)/1000):0;last=ts;
+  if(!G.paused&&!G.star){if(G.slowT>0){G.slowT=Math.max(0,G.slowT-dt);G.clock+=dt/2;if(Math.ceil(G.slowT)!=Math.ceil(G.slowT+dt)||!G.slowT)drawBoosts()}else G.clock+=dt;idle+=dt;
+    if(G.daily){G.tl=G.tl||[];while(G.tl.length<=G.clock/5&&G.tl.length<400)G.tl.push(G.cleared);drawGhost()}
+    if(G.autoN>0){G.autoAcc+=dt;if(G.autoAcc>=.25){G.autoAcc=0;autoStep()}}if(G.first&&G.cleared<20&&idle>3&&idle-dt<=3)hint();
+    if(G.clock>=G.next){spawn();G.next=G.clock+G.gap*(G.first&&G.cleared<10?1.4:1);if(G.stack.length>MAX){gameOver();raf=0;return}render()}}
+  if(G.star&&view=='play')starTick(dt);
+  raf=requestAnimationFrame(loop)}
+function startLoop(){if(raf)cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(loop)}
+function begin(daily,sum){newG=[];$('ovB').hidden=true;G=fresh(daily,sum);if(G.daily){G.tl=[];G.ghost=pickGhost(G.daily)}ghostKey='';drawGhost();if(G.sum){G.gap*=1.25;G.gap0*=1.25;G.min*=1.25;$('best').textContent=(+load('bbp-best-sum-'+G.diff,0)||0).toLocaleString();$('bestK').textContent='Best · Sum '+DIFF[G.diff].name}spawn();spawn();G.next=G.gap*(G.first?1.4:1);last=0;idle=0;$('ov').hidden=true;$('star').hidden=true;render();startLoop();chord([392,523,659],.12);$('tipbar').hidden=true;if(G.first)tip('Tap a brick that goes into the bottom block. 6 breaks with 2 and 3.');else if(G.sum&&!load('bbp-sumtip',0)){save('bbp-sumtip',1);tip('Tap one prime and its partner fills the rest: 10 = 3 + 7.')}}
+function ovPause(){drawBoosts();$('ovT').textContent='Paused';$('ovP').textContent='Your tower is waiting.';$('ovS').innerHTML='';$('go').textContent='Resume';$('daily').hidden=true;$('sumGo').hidden=true;$('diff').hidden=true;$('copy').hidden=true;$('copyMsg').textContent='';$('ovB').hidden=true;$('ov').hidden=false}
+function stat(v,l){return'<div><b>'+v+'</b><span>'+l+'</span></div>'}
+function gameOver(){G.over=true;flushPaths();beep(90,.5,'sawtooth');buzz([80,60,120]);games++;save('bbp-games',games);
+  flushSums();const bk=G.sum?'bbp-best-sum-'+G.diff:bestKey(G.diff),old=+load(bk,0)||0,newBest=G.score>old;if(newBest)save(bk,G.score);
+  let slotMsg='';if(!G.daily&&!G.sum&&SLOT[G.diff]){const s0=slotsFor(G.diff);if(G.floor>bestFloor(G.diff))save('bbp-bestfloor-'+G.diff,G.floor);if(slotsFor(G.diff)>s0){slotMsg=' You earned a new starting slot!';earn('slot')}}
+  drawDiff();
+  let dayBest=0,stk=0;if(G.daily){dayBest=+load('bbp-day-'+G.daily,0)||0;if(G.score>dayBest){dayBest=G.score;save('bbp-day-'+G.daily,dayBest);if(okTl(G.tl))save('bbp-ghost-'+G.daily,G.tl);postDaily(G.daily,dayBest,G.tl)}stk=markDay(G.daily);G.stk=stk;earn('day');if(stk>=3)earn('d3');if(stk>=7)earn('d7');drawStreak()}
+  $('tipbar').hidden=true;
+  render();
+  $('ovT').textContent=newBest&&G.score>0?'New best!':'Tower full';
+  $('ovP').textContent=(G.daily?'':(G.sum?'Sum mode · ':'')+DIFF[G.diff].name+' · points ×'+G.mult+'. ')+(slotMsg?slotMsg.trim()+' ':'')+(G.daily?'Daily tower for '+dayName(G.daily)+'. Your best today: '+dayBest.toLocaleString()+'. Day streak: '+stk+'.':'One more go?');
+  $('ovS').innerHTML=stat(G.score.toLocaleString(),'score')+stat(G.cleared,'blocks')+stat('×'+G.bestCombo,'best combo')+(G.sum?'':stat(G.gems,'gems'))+stat(G.floor,'floor');
+  if(newG.length){$('ovP').textContent+=' New goal'+(newG.length>1?'s':'')+': '+newG.slice(0,3).join(', ')+(newG.length>3?' and '+(newG.length-3)+' more':'')+'.';newG=[]}
+  $('ovB').hidden=!G.daily;if(G.daily)renderBoard();
+  $('go').textContent='Play again';$('sumGo').hidden=false;$('daily').hidden=false;$('diff').hidden=false;$('copy').hidden=!G.daily;$('copyMsg').textContent='';$('ov').hidden=false;if(newBest)chord([523,659,784,1046,1318],.2)}
+$('go').addEventListener('click',()=>{if(G&&G.paused&&!G.over){G.paused=false;last=0;$('ov').hidden=true;drawBoosts();startLoop()}else begin(0)});
+$('daily').addEventListener('click',()=>begin(today()));
+$('sumGo').addEventListener('click',()=>begin(0,true));
+$('btcCopy').addEventListener('click',async()=>{const a=$('btcAddr').textContent.trim();try{await navigator.clipboard.writeText(a);$('btcMsg').textContent='Copied.'}catch(e){$('btcMsg').textContent='Copy did not work here. Press and hold the address to copy it.'}});
+$('copy').addEventListener('click',async()=>{if(!G||!G.daily)return;
+  const t='Brick by Prime · Daily tower '+dayName(G.daily)+'\n'+'🧱'.repeat(Math.min(10,Math.max(1,Math.round(G.cleared/10))))+(G.gems?' '+'💎'.repeat(Math.min(10,G.gems)):'')+'\nScore '+G.score.toLocaleString()+' · '+G.cleared+' blocks · best combo ×'+G.bestCombo+((G.stk||0)>=2?'\n🔥 '+G.stk+'-day streak':'');
+  try{await navigator.clipboard.writeText(t);$('copyMsg').textContent='Copied. Paste it anywhere.'}catch(e){$('copyMsg').textContent='This view would not let me copy. Your score: '+G.score.toLocaleString()}});
+
+// ---------- star round ----------
+let S=null;
+const CELLS=70;
+function startStar(){G.star=true;render();let s0=0,bestC=-1;
+  for(let t=0;t<300;t++){const a=100+Math.floor(rAt(G.seed,G.cleared*1000+t,5)*20000);let c=0;for(let i=0;i<CELLS;i++)if(isP(a+i))c++;if(c>bestC){bestC=c;s0=a}if(c>=10)break}
+  S={s0,sel:[],left:25,done:false};
+  let h='';for(let i=0;i<CELLS;i++){const n=s0+i,g=isP(n);h+='<button data-n="'+n+'" class="'+(g?'g':'')+'"'+(g?'':' disabled')+'>'+(g?n%1000:'')+'</button>'}
+  $('sgrid').innerHTML=h;$('sres').textContent='';$('lock').disabled=true;$('sinfo').textContent='Link 3 to 6 gold stars';$('star').hidden=false;chord([988,1175,1318],.18)}
+function starTick(dt){if(S.done)return;S.left-=dt;$('sbar').style.width=Math.max(0,S.left/25*100)+'%';if(S.left<=0){if(S.sel.length>=3)lockIn();else endStar('Time. No constellation this round.')}}
+$('sgrid').addEventListener('click',e=>{const b=e.target.closest('button.g');if(!b||!S||S.done)return;const n=+b.dataset.n;
+  if(S.sel.includes(n))S.sel=S.sel.filter(x=>x!=n);else if(S.sel.length<6)S.sel.push(n);S.sel.sort((a,b)=>a-b);
+  b.classList.toggle('on',S.sel.includes(n));beep(520+S.sel.length*80,.05,'triangle');buzz(10);$('lock').disabled=S.sel.length<3;
+  $('sinfo').textContent=S.sel.length?S.sel.length+' linked':'Link 3 to 6 gold stars'});
+$('sclear').addEventListener('click',()=>{if(!S||S.done)return;S.sel=[];document.querySelectorAll('#sgrid .on').forEach(b=>b.classList.remove('on'));$('lock').disabled=true;$('sinfo').textContent='Link 3 to 6 gold stars'});
+$('skip').addEventListener('click',()=>{if(S&&!S.done)endStar('Skipped. Back to the tower.',600)});
+$('lock').addEventListener('click',()=>{if(S&&!S.done&&S.sel.length>=3)lockIn()});
+function lockIn(){S.done=true;$('lock').disabled=true;const H=S.sel.map(n=>n-S.sel[0]);$('sres').textContent='Reading the sky.';
+  setTimeout(()=>{const r=check(H),p=points(r)*G.mult;G.score+=p;$('score').textContent=G.score.toLocaleString();
+    const msg=r.block?'That shape always lands on a multiple of '+r.block+'. No score.':r.flag?'Mystery shape! +'+p.toLocaleString():(r.a<200?'Rare! ':'')+'Seen '+r.a.toLocaleString()+' times in the sky. +'+p.toLocaleString();
+    if(!r.block){logFind(H);earn('star');if(r.flag)earn('myst');chord(r.a<200?[784,988,1175,1568]:[659,784,988],.2)}endStar(msg)},30)}
+function endStar(msg,wait){S.done=true;$('sres').textContent=msg;setTimeout(()=>{$('star').hidden=true;G.star=false;if(!G.stack.length)spawn();G.next=G.clock+G.gap;render();if(view!='play'&&!G.over){G.paused=true;ovPause()}},wait||2200)}
+
+// rarity: count every n<=2e6 where all n+h are prime, against the Hardy-Littlewood rule
+const cache=new Map();
+function check(H){const key=H.join(',');if(cache.has(key))return cache.get(key);
+  const k=H.length,hm=H[k-1];let Sg=1,block=0;
+  for(const p of SP){const v=new Set(H.map(h=>h%p)).size;if(v==p){Sg=0;block=p;break}Sg*=(1-v/p)/Math.pow(1-1/p,k)}
+  const mid=N/2;let a1=0,a2=0,e1=0,e2=0;
+  for(let n=2;n+hm<=N;n++){let ok=true;for(let i=0;i<k;i++)if(comp[n+H[i]]){ok=false;break}
+    if(ok){if(n<=mid)a1++;else a2++}
+    if(Sg&&n>2){let f=1;for(let i=0;i<k;i++)f/=Math.log(n+H[i]);if(n<=mid)e1+=f;else e2+=f}}
+  const z=(a,e)=>e>0?(a-e)/Math.sqrt(e):0;
+  const r={H,block,a:a1+a2,e:Sg*(e1+e2),z:z(a1+a2,Sg*(e1+e2)),z1:z(a1,Sg*e1),z2:z(a2,Sg*e2)};
+  r.flag=Sg>0&&Math.abs(r.z)>=4&&Math.sign(r.z1)==Math.sign(r.z2)&&Math.abs(r.z1)>=2.5&&Math.abs(r.z2)>=2.5;
+  cache.set(key,r);return r}
+const points=r=>r.block?0:Math.max(10,Math.round(200*Math.log10(1e5/(r.a+1))))+(r.flag?1000:0);
+
+// ---------- stack paths ----------
+const LP='bbp-paths';let myPaths=load(LP,[]);if(!Array.isArray(myPaths))myPaths=[];
+let allPaths=[],pathDirty=0,pathBusy=false;
+function okPath(x){if(!x||!Number.isInteger(x.n)||x.n<4||x.n>1e6||!Array.isArray(x.s)||x.s.length<2||x.s.length>24)return false;
+  let m=1;for(const p of x.s){if(!Number.isInteger(p)||!isP(p))return false;m*=p}if(m!==x.n)return false;
+  return x.g===undefined||(Array.isArray(x.g)&&x.g.length<=24&&x.g.every(i=>Number.isInteger(i)&&i>=0&&i<x.s.length))}
+function recordPath(b){if(!b||!b.chips||b.chips.length<2||b.auto||(G&&G.sum))return;const x={n:b.n,s:b.chips.slice()};if(b.g&&b.g.length)x.g=b.g.slice();if(!okPath(x))return;
+  myPaths.push(x);if(myPaths.length>600)myPaths=myPaths.slice(-600);pathDirty++;if(pathDirty>=10)flushPaths()}
+async function flushPaths(){save(LP,myPaths);if(!pathDirty||pathBusy||!db||!me)return;pathBusy=true;const n=pathDirty;
+  try{await db.doc('paths/'+me).set({list:myPaths});pathDirty=Math.max(0,pathDirty-n)}catch(e){}pathBusy=false}
+addEventListener('pagehide',()=>{save(LP,myPaths)});
+const orderKind=s=>{let up=true,dn=true;for(let i=1;i<s.length;i++){if(s[i]<s[i-1])up=false;if(s[i]>s[i-1])dn=false}return up&&dn?'same':up?'small':dn?'big':'mixed'};
+let mapSel=0;
+function mapData(){const rows=[];allPaths.forEach(d=>d.list.forEach(x=>rows.push({...x,who:d.id})));
+  if(!allPaths.some(d=>d.id==me))myPaths.forEach(x=>rows.push({...x,who:me||'me'}));return rows}
+function renderMap(){if(view!='map')return;renderSums();const rows=mapData();
+  $('mapNote').textContent=(dbState=='live'?'From every player: ':'From this device: ')+rows.length.toLocaleString()+' blocks smashed with two or more taps'+(dbState=='live'?' by '+new Set(rows.map(r=>r.who)).size+' player'+(new Set(rows.map(r=>r.who)).size==1?'':'s'):'')+'.';
+  if(!rows.length){$('mbars').innerHTML='';$('mgrid').innerHTML='<p class="note">Nothing yet. Play a game and come back.</p>';$('mdet').innerHTML='';return}
+  const k={small:0,big:0,mixed:0},lab={small:'Smallest first',big:'Biggest first',mixed:'Mixed order'};let mult=0;
+  rows.forEach(r=>{const o=orderKind(r.s);if(o!='same'){k[o]++;mult++}});
+  const gemFirst=rows.filter(r=>r.g&&r.g.includes(0)).length;
+  $('mbars').innerHTML=Object.keys(k).map(o=>'<div class="mbar"><span>'+lab[o]+'</span><div class="t"><div style="width:'+(mult?k[o]/mult*100:0)+'%"></div></div><b>'+(mult?Math.round(k[o]/mult*100):0)+'%</b></div>').join('')+
+    '<p class="note">Counted on the '+mult.toLocaleString()+' blocks that held two different bricks. Gem grabbed first on '+gemFirst.toLocaleString()+' blocks. Tapping in a random order lands near 40% smallest first, 30% biggest first and 30% mixed, because gems usually come last, so a habit shows as a clear move away from that.</p>';
+  const by=new Map();rows.forEach(r=>{if(!by.has(r.n))by.set(r.n,[]);by.get(r.n).push(r)});
+  const ns=[...by.keys()].sort((a,b)=>a-b);
+  $('mgrid').innerHTML=ns.slice(0,400).map(n=>{const f=new Map();by.get(n).forEach(r=>f.set(r.s[0],(f.get(r.s[0])||0)+1));const top=[...f].sort((a,b)=>b[1]-a[1])[0][0];
+    return'<button data-n="'+n+'" style="background:'+colr(top)+'" aria-pressed="'+(n==mapSel)+'" aria-label="'+n+', first brick '+top+'">'+n+'</button>'}).join('');
+  drawDet(by)}
+function drawDet(by){const list=mapSel&&by.get(mapSel);if(!list){$('mdet').innerHTML='';return}
+  const m=new Map();list.forEach(r=>{const key=r.s.join('x')+'|'+(r.g||[]).join(',');if(!m.has(key))m.set(key,{s:r.s,g:r.g||[],c:0});m.get(key).c++});
+  const ps=[...m.values()].sort((a,b)=>b.c-a.c);
+  $('mdet').innerHTML='<h3 style="margin:0 0 4px">'+mapSel+': '+list.length+' smash'+(list.length==1?'':'es')+', '+ps.length+' different path'+(ps.length==1?'':'s')+'</h3>'+
+    ps.slice(0,20).map(p=>'<div class="prow"><div class="bricks">'+p.s.map((q,i)=>(i?'<span>then</span>':'')+'<i class="'+(p.g.includes(i)?'g':'')+'" style="background:'+colr(q)+'">'+q+'</i>').join('')+'</div><div class="c">'+p.c+'×</div></div>').join('')+
+    '<p class="note">Gold-edged bricks were grabbed as gems.</p>'}
+$('mgrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mapSel=+b.dataset.n;renderMap();const m=$('mdet');if(m.scrollIntoView)m.scrollIntoView({behavior:'smooth',block:'nearest'})});
+
+// ---------- sum mode pairs ----------
+const LSUM='bbp-sums';let mySums=load(LSUM,[]);if(!Array.isArray(mySums))mySums=[];
+let allSums=[],sumDirty=0,sumBusy=false;
+const okSum=x=>x&&Number.isInteger(x.n)&&x.n>=6&&x.n<=1000&&x.n%2==0&&Number.isInteger(x.t)&&x.t>2&&isP(x.t)&&isP(x.n-x.t)&&x.n-x.t>2;
+function recordSum(b,t){if(b.auto)return;const x={n:b.n,t};if(!okSum(x))return;mySums.push(x);if(mySums.length>600)mySums=mySums.slice(-600);sumDirty++;if(sumDirty>=10)flushSums()}
+async function flushSums(){save(LSUM,mySums);if(!sumDirty||sumBusy||!db||!me)return;sumBusy=true;const n=sumDirty;
+  try{await db.doc('sums/'+me).set({list:mySums});sumDirty=Math.max(0,sumDirty-n)}catch(e){}sumBusy=false}
+addEventListener('pagehide',()=>{save(LSUM,mySums)});
+const splitCache=new Map();
+function splits(n){if(splitCache.has(n))return splitCache.get(n);const r=[];for(let p=3;p<=n/2;p+=2)if(isP(p)&&isP(n-p))r.push(p);splitCache.set(n,r);return r}
+function renderSums(){if(view!='map')return;let rows=[];if(dbState=='live'){allSums.forEach(d=>d.list.forEach(x=>rows.push(x)));if(me&&!allSums.some(d=>d.id==me))rows=rows.concat(mySums)}else rows=mySums.slice();
+  const who=dbState=='live'?new Set(allSums.filter(d=>d.list.length).map(d=>d.id)).size:0;
+  $('sumNote').textContent=(dbState=='live'?'From every player: ':'From this device: ')+rows.length.toLocaleString()+' sum mode blocks'+(dbState=='live'?' by '+who+' player'+(who==1?'':'s'):'')+'.';
+  if(!rows.length){$('sbars').innerHTML='<p class="note">Nothing yet. Play sum mode and come back.</p>';return}
+  const k={low:0,mid:0,half:0},e={low:0,mid:0,half:0};let m=0,smaller=0;
+  rows.forEach(x=>{const lo=Math.min(x.t,x.n-x.t);if(x.t==lo)smaller++;const sp=splits(x.n);if(sp.length<3)return;m++;
+    const c=lo==sp[0]?'low':lo==sp[sp.length-1]?'half':'mid';k[c]++;e.low+=1/sp.length;e.half+=1/sp.length;e.mid+=(sp.length-2)/sp.length});
+  const lab={low:'Smallest prime',mid:'In between',half:'Closest to half'};
+  $('sbars').innerHTML=Object.keys(k).map(c=>'<div class="mbar"><span>'+lab[c]+'</span><div class="t"><div style="width:'+(m?k[c]/m*100:0)+'%"></div></div><b>'+(m?Math.round(k[c]/m*100):0)+'%</b></div>').join('')+
+    '<p class="note">Counted on the '+m.toLocaleString()+' blocks with three or more ways to split. Picking at random would give '+(m?Math.round(e.low/m*100):0)+'% smallest, '+(m?Math.round(e.mid/m*100):0)+'% in between and '+(m?Math.round(e.half/m*100):0)+'% closest to half. Players tapped the smaller prime of the pair '+Math.round(smaller/rows.length*100)+'% of the time.</p>'}
+// ---------- visit counter ----------
+let visitIds=new Set(),otherIds={};
+function countPlayers(){const all=new Set(visitIds);Object.values(otherIds).forEach(s=>s.forEach(x=>all.add(x)));
+  const el=$('visitN');if(!el)return;el.textContent=all.size?all.size.toLocaleString()+' player'+(all.size==1?' has':'s have')+' opened Brick by Prime so far.':''}
+const noteIds=(k,docs)=>{otherIds[k]=new Set(docs.map(x=>x.id));countPlayers()};
+async function logVisit(){if(!db||!me)return;let v=load('bbp-visit',null);const now=Date.now();
+  if(!v||typeof v!='object'||!Number.isFinite(v.first))v={first:now,n:0};v.n=(+v.n||0)+1;v.last=now;save('bbp-visit',v);
+  try{await db.doc('visits/'+me).set({first:v.first,last:now,n:v.n})}catch(e){}}
+// ---------- daily board ----------
+let dailies=[],boardState='waiting';
+const okDay=v=>v&&Number.isInteger(v.d)&&v.d>20000000&&v.d<30000000&&Number.isInteger(v.s)&&v.s>=0&&v.s<1e9;
+async function postDaily(day,score,tl){if(!db||!me)return;const v={d:day,s:score};if(okTl(tl))v.tl=tl;try{await db.doc('daily/'+me).set(v)}catch(e){}}
+const okTl=t=>Array.isArray(t)&&t.length>=2&&t.length<=400&&t.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=5000&&(i==0||x>=t[i-1]));
+function pickGhost(day){let best=null;dailies.forEach(x=>{if(x.id!=me&&x.v.d==day&&okTl(x.v.tl)&&(!best||x.v.s>best.s))best={tl:x.v.tl,s:x.v.s,who:'Top player'}});
+  const mine=load('bbp-ghost-'+day,null);const ms=+load('bbp-day-'+day,0)||0;if(okTl(mine)&&(!best||ms>best.s))best={tl:mine,s:ms,who:'Your best'};return best}
+let ghostKey='';
+function drawGhost(){const el=$('ghost');if(!G||!G.daily||!G.ghost){if(el&&!el.hidden)el.hidden=true;return}
+  const t=G.ghost.tl,f=G.clock/5,i=Math.floor(f),g=i>=t.length-1?t[t.length-1]:Math.round(t[i]+(t[i+1]-t[i])*(f-i)),done=i>=t.length-1,y=G.cleared,k=g+'|'+y+'|'+done;
+  if(k==ghostKey&&!el.hidden)return;ghostKey=k;el.hidden=false;const d=y-g,top=Math.max(1,g,y,t[t.length-1]);
+  el.className='ghostL '+(d>0?'ahead':d<0?'behind':'');
+  el.innerHTML='<span>Ghost · '+esc(G.ghost.who)+'</span><span class="gb"><i class="g" style="width:'+(g/top*100)+'%"></i><i class="y" style="width:'+(y/top*100)+'%"></i></span><b>'+(done&&d>0?'Past it!':d>0?d+' ahead':d<0?(-d)+' behind':'Level')+'</b>'}
+const ord=n=>{const t=n%100;return n+(t>10&&t<14?'th':['th','st','nd','rd'][n%10]||'th')};
+function renderBoard(){const t=ymd(new Date()),mineS=+load('bbp-day-'+t,0)||0;
+  let rows=dailies.filter(x=>x.v.d==t).map(x=>({me:x.id==me,s:x.v.s}));
+  if(mineS&&!rows.some(r=>r.me))rows.push({me:true,s:mineS});else rows.forEach(r=>{if(r.me)r.s=Math.max(r.s,mineS)});
+  rows.sort((a,b)=>b.s-a.s);const at=rows.findIndex(r=>r.me);
+  let h;if(!rows.length)h='<p class="note">'+(boardState=='off'?'The shared board is not reachable here.':'No daily scores yet today. Be the first.')+'</p>';
+  else{h='<ol>'+rows.slice(0,10).map(r=>'<li class="'+(r.me?'me':'')+'">'+r.s.toLocaleString()+(r.me?' · you':'')+'</li>').join('')+'</ol>';
+    if(at>=10)h+='<p class="note">You: '+rows[at].s.toLocaleString()+', '+ord(at+1)+' of '+rows.length+'.</p>';
+    else if(at>=0)h+='<p class="note">You placed '+ord(at+1)+' of '+rows.length+(boardState=='off'?' on this device':'')+'.</p>';
+    else h+='<p class="note">'+rows.length+' player'+(rows.length>1?'s':'')+' so far today.</p>'}
+  $('board').innerHTML=h;if(!$('ovB').hidden)$('ovB').innerHTML='<b>Today\'s board</b>'+h}
+// ---------- shared hall ----------
+let db=null,me=null,mine=[],all=[],dbState='waiting';
+const LS='bbp-finds';
+function ok(f){return f&&Array.isArray(f.h)&&f.h.length>=2&&f.h.length<=8&&f.h.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=400&&(i==0?x==0:x>f.h[i-1]))}
+try{mine=JSON.parse(localStorage.getItem(LS)||'[]').filter(ok)}catch(e){mine=[]}
+async function logFind(H){if(mine.some(x=>x.h.join(',')==H.join(',')))return;mine.push({h:H,t:Date.now()});if(mine.length>200)mine=mine.slice(-200);
+  try{localStorage.setItem(LS,JSON.stringify(mine))}catch(e){}
+  if(db&&me)try{await db.doc('finds/'+me).set({list:mine})}catch(e){}}
+function gather(){const m=new Map();const add=(f,who)=>{if(!ok(f))return;const k=f.h.join(',');if(!m.has(k))m.set(k,{h:f.h,who:new Set()});m.get(k).who.add(who)};
+  all.forEach(d=>d.list.forEach(f=>add(f,d.id)));mine.forEach(f=>add(f,me||'me'));return[...m.values()]}
+function renderHall(){if(view!='hall')return;const rows=gather();
+  $('hallNote').textContent=dbState=='live'?'The rarest constellations locked in by every player.':dbState=='off'?'The shared hall is not reachable here, so this shows the constellations from this device.':'Showing this device while the shared hall loads.';
+  if(!rows.length){$('hall').innerHTML='<p class="note">No constellations yet. They come from star rounds in Play.</p>';return}
+  $('hall').innerHTML='<p class="note">Counting the sky.</p>';
+  setTimeout(()=>{const rs=rows.map(x=>({...x,r:check(x.h)})).filter(x=>!x.r.block).map(x=>({...x,p:points(x.r)})).sort((a,b)=>b.p-a.p);
+    $('hall').innerHTML=rs.slice(0,50).map(x=>{const span=x.h[x.h.length-1];return'<div class="hrow'+(x.r.flag?' myst':'')+'"><div><b>'+(x.r.flag?'Mystery shape':'Seen '+x.r.a.toLocaleString()+' times')+'</b><div class="dots">'+[...Array(span+1).keys()].map(i=>'<i class="'+(x.h.includes(i)?'on':'')+'"></i>').join('')+'</div><div class="note">Spacing '+esc(x.h.join(', '))+' · '+x.who.size+' player'+(x.who.size==1?'':'s')+'</div></div><div class="pts">'+x.p.toLocaleString()+'</div></div>'}).join('')},20)}
+(async()=>{const t=setTimeout(()=>{if(dbState=='waiting'){dbState='off';renderHall()}},10000);
+  try{const c=window.claude;if(!c||!c.use){dbState='off';boardState='off';renderBoard();clearTimeout(t);renderHall();return}
+    const[d,u]=await Promise.all([c.use('db'),c.use('user')]);if(!d){dbState='off';boardState='off';renderBoard();clearTimeout(t);renderHall();return}
+    db=d;try{me=u?await u.id():null}catch(e){me=null}
+    {const b=+load('bbp-day-'+ymd(new Date()),0)||0;if(b)postDaily(ymd(new Date()),b,load('bbp-ghost-'+ymd(new Date()),null))}
+    db.collection('daily').onSnapshot(s=>{boardState='live';noteIds('daily',s.docs);dailies=s.docs.map(x=>({id:x.id,v:x.data()||{}})).filter(x=>okDay(x.v));renderBoard()},()=>{boardState='off';renderBoard()});
+    logVisit();
+    db.collection('visits').onSnapshot(s=>{visitIds=new Set(s.docs.map(x=>x.id));countPlayers()},()=>{});
+    if(sumDirty)flushSums();
+    db.collection('sums').onSnapshot(s=>{noteIds('sums',s.docs);allSums=s.docs.map(x=>{const v=x.data()||{};return{id:x.id,list:Array.isArray(v.list)?v.list.slice(-600).filter(okSum):[]}});
+      const md=allSums.find(x=>x.id==me);if(md&&!(s.metadata&&s.metadata.fromCache)&&md.list.length>mySums.length&&!sumDirty){mySums=md.list.slice();save(LSUM,mySums)}
+      renderSums()},()=>{});
+    db.collection('paths').onSnapshot(s=>{noteIds('paths',s.docs);
+      allPaths=s.docs.map(x=>{const v=x.data()||{};return{id:x.id,list:Array.isArray(v.list)?v.list.slice(-600).filter(okPath):[]}});
+      const md=allPaths.find(x=>x.id==me);if(md&&!(s.metadata&&s.metadata.fromCache)&&md.list.length>myPaths.length&&!pathDirty){myPaths=md.list.slice();save(LP,myPaths)}
+      renderMap()},()=>{});
+    if(pathDirty)flushPaths();
+    db.collection('finds').onSnapshot(s=>{clearTimeout(t);noteIds('finds',s.docs);dbState='live';
+      all=s.docs.map(x=>{const v=x.data()||{};return{id:x.id,list:Array.isArray(v.list)?v.list.filter(ok).slice(0,200):[]}});
+      const md=all.find(x=>x.id==me);if(md&&!(s.metadata&&s.metadata.fromCache)){const ks=new Set(mine.map(f=>f.h.join(',')));let grew=false;md.list.forEach(f=>{if(!ks.has(f.h.join(','))){mine.push({h:f.h,t:f.t||0});grew=true}});if(grew)try{localStorage.setItem(LS,JSON.stringify(mine))}catch(e){}}
+      renderHall()},()=>{clearTimeout(t);dbState='off';renderHall()})}catch(e){clearTimeout(t);dbState='off';boardState='off';renderBoard();renderHall()}})();
+
+// keep a game across a reload
+function boot(d){try{if(d&&d.G&&!d.G.over&&Array.isArray(d.G.stack)&&Number.isInteger(d.G.seed)&&Array.isArray(d.G.want)){G=d.G;if(!G.boosts)Object.assign(G,{boosts:{slow:0,auto:0},slowT:0,autoN:0,autoAcc:0});if(!DIFF[G.diff]){const dd=DIFF.normal;Object.assign(G,{diff:'normal',mult:1,min:.9,shrink:.975,gap0:3.2})}G.star=false;G.paused=true;render();ovPause()}}catch(e){G=null}
+  if(!G)$('tray').innerHTML=[2,3,5,7].map(p=>'<button style="background:'+colr(p)+'" disabled>'+p+'</button>').join('');sndLabel();drawColl();drawGoals();drawSkins();drawStreak();renderBoard()}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({G:G&&!G.over?{...G,star:false}:null}));
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
+}
+</script>
+</body>
+</html>
