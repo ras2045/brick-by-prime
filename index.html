@@ -4,6 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brick by Prime</title>
+<meta name="description" content="A fast arcade number game: smash a tower of numbers with prime bricks. Free to play, no sign-up.">
+<meta name="theme-color" content="#15110d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Brick by Prime">
+<meta property="og:description" content="A fast arcade number game: smash a tower of numbers with prime bricks. Free to play, no sign-up.">
+<meta property="og:url" content="https://ras2045.github.io/brick-by-prime/">
+<meta property="og:image" content="https://ras2045.github.io/brick-by-prime/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Brick by Prime: a stack of numbered prime bricks">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Brick by Prime">
+<meta name="twitter:description" content="A fast arcade number game: smash a tower of numbers with prime bricks. Free to play, no sign-up.">
+<meta name="twitter:image" content="https://ras2045.github.io/brick-by-prime/og.png">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -34,7 +52,10 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .blk{flex:none;height:calc((100% - 50px)/10);min-height:30px;border-radius:6px;background:var(--line);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:22px;position:relative;transition:transform .15s}
 .blk.cur{background:var(--ink);color:var(--bg);font-size:28px;transform:scale(1.02)}
 .blk .chips{display:flex;gap:3px}
-.blk .chips i{width:10px;height:18px;border-radius:2px}
+.blk .chips i{width:10px;height:18px;border-radius:2px;font-size:0;font-style:normal}
+body.cb .blk .chips i{width:auto;min-width:16px;padding:0 3px;font-size:11px;line-height:18px;color:#fff;font-weight:900;text-shadow:0 1px 2px #000}
+body.cb .tray button,body.cb .coll i.got,body.cb .coll button,body.cb .mgrid button,body.cb .bricks i{text-shadow:0 1px 2px #000,0 0 3px #000}
+.cbt{margin:0 0 14px}
 .blk.prime.cur{box-shadow:0 0 0 3px var(--gold) inset}
 .tip{position:fixed;transform:translate(-50%,-100%);background:var(--ink);color:var(--bg);font-weight:800;font-size:14px;padding:4px 10px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:60;animation:tipUp 1.1s ease-out forwards}
 @keyframes tipUp{0%{opacity:0;transform:translate(-50%,-80%)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-260%)}}
@@ -232,6 +253,8 @@ nav button,#snd{white-space:nowrap}
       <h2>Brick looks</h2>
       <p class="note">Earn goals to unlock new looks for the tower.</p>
       <div class="skins" id="skins"></div>
+      <div class="cbt"><button class="btn small" id="cbBtn" aria-pressed="false">Colour-blind patterns: off</button>
+      <p class="note">Gives every brick a pattern as well as a colour, so you can tell them apart without colour.</p></div>
       <h2>Daily tower</h2>
       <p>Everyone gets the same tower each day, with the plain 2, 3, 5 and 7 start. A ghost bar races you against the day's top player, or your own best if you're first. Beat your score, then copy your result to show friends.</p>
       <p class="note" id="streakN"></p>
@@ -302,6 +325,17 @@ const isP=n=>n>1&&n<=N&&!comp[n];
 const named={2:'--p2',3:'--p3',5:'--p5',7:'--p7',11:'--p11',13:'--p13',17:'--p17',19:'--p19',23:'--p23',29:'--p29'};
 const extra=['#9b4d8a','#3d7d4f','#a8662a','#4a5fb0','#b0475a','#2f8a8a','#8a7a2a','#6a4fa0'];
 const colr=p=>named[p]?'var('+named[p]+')':extra[(p*7)%extra.length];
+// colour-blind patterns: each brick gets a pattern on top of its colour
+const W='rgba(255,255,255,.42)',K='rgba(0,0,0,.32)';
+const PATS=['repeating-linear-gradient(45deg,'+W+' 0 3px,transparent 3px 9px)','radial-gradient('+W+' 1.8px,transparent 2.3px) 0 0/8px 8px','repeating-linear-gradient(0deg,'+W+' 0 3px,transparent 3px 8px)',
+ 'repeating-linear-gradient(90deg,'+W+' 0 3px,transparent 3px 8px)','conic-gradient('+W+' 25%,transparent 0 50%,'+W+' 0 75%,transparent 0) 0 0/10px 10px','repeating-linear-gradient(-45deg,'+W+' 0 3px,transparent 3px 9px)',
+ 'repeating-linear-gradient(45deg,'+K+' 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,'+K+' 0 2px,transparent 2px 7px)','radial-gradient('+K+' 2.2px,transparent 2.7px) 0 0/9px 9px',
+ 'repeating-linear-gradient(0deg,'+K+' 0 2px,transparent 2px 6px),repeating-linear-gradient(90deg,'+K+' 0 2px,transparent 2px 6px)','repeating-linear-gradient(45deg,'+K+' 0 4px,transparent 4px 10px)'];
+let cbOn=false;try{cbOn=JSON.parse(localStorage.getItem('bbp-cb')||'false')===true}catch(e){}
+const patIdx=p=>{let i=0;for(let q=2;q<p;q++){let pr=true;for(let d=2;d*d<=q;d++)if(q%d==0){pr=false;break}if(pr)i++}return i};
+const patMemo=new Map();const pat=p=>{if(!patMemo.has(p))patMemo.set(p,PATS[patIdx(p)%PATS.length]);return patMemo.get(p)};
+const bg=p=>'background:'+(cbOn?pat(p)+',':'')+colr(p);
+document.body.classList.toggle('cb',cbOn);
 
 // sound and touch
 let ac=null,mute=false;try{mute=localStorage.getItem('bbp-mute')=='1'}catch(e){}
@@ -343,6 +377,10 @@ let skin=load('bbp-skin','classic');
 function applySkin(){const s=SKINS.find(x=>x[0]==skin);if(!s||nGot()<s[2])skin='classic';const w=$('well');if(w){if(skin=='classic')delete w.dataset.skin;else w.dataset.skin=skin}}
 function drawSkins(){const el=$('skins');if(!el)return;const n=nGot();applySkin();
   el.innerHTML=SKINS.map(s=>'<button data-s="'+s[0]+'" aria-pressed="'+(s[0]==skin)+'"'+(n<s[2]?' disabled':'')+'><i style="background:'+s[3]+'"></i>'+s[1]+(n<s[2]?' · '+s[2]+' goals':'')+'</button>').join('')}
+document.getElementById('cbBtn').addEventListener('click',()=>{cbOn=!cbOn;try{localStorage.setItem('bbp-cb',JSON.stringify(cbOn))}catch(e){}drawCb();
+  document.body.classList.toggle('cb',cbOn);if(G)render();else $('tray').innerHTML=[2,3,5,7].map(p=>'<button style="'+bg(p)+'" disabled>'+p+'</button>').join('');drawColl();renderMap();beep(520,.06)});
+function drawCb(){const b=$('cbBtn');if(!b)return;b.setAttribute('aria-pressed',cbOn);b.textContent='Colour-blind patterns: '+(cbOn?'on':'off')}
+drawCb();
 document.getElementById('skins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;skin=b.dataset.s;save('bbp-skin',skin);drawSkins();beep(520,.06)});
 // ---------- day streak ----------
 const ymd=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
@@ -383,14 +421,14 @@ function drawLoad(){const d=diff,n=slotsFor(d),l=loadout(d);
   if(!SLOT[d]){$('loadN').textContent='Pick Normal or Hard to choose extra bricks to start with. Easy always starts with 2, 3, 5 and 7.';$('slots').innerHTML='';$('pick').innerHTML='';return}
   const nb=bestFloor(d),next=(Math.floor(nb/5)+1)*5;
   $('loadN').textContent=DIFF[d].name+': '+l.length+' of '+n+' slots used'+(n<SLOT[d]+4?'. Reach floor '+next+' on '+DIFF[d].name+' to earn another slot.':'.')+' Tap a found brick to add or remove it. Changes start with your next game.';
-  $('slots').innerHTML=BASE4.concat(l).map(p=>'<i class="got" style="background:'+colr(p)+'">'+p+'</i>').join('')+Array.from({length:n-l.length},()=>'<i>+</i>').join('');
+  $('slots').innerHTML=BASE4.concat(l).map(p=>'<i class="got" style="'+bg(p)+'">'+p+'</i>').join('')+Array.from({length:n-l.length},()=>'<i>+</i>').join('');
   const av=PR.filter(p=>p<100&&!BASE4.includes(p)&&cset.has(p));
-  $('pick').innerHTML=av.length?av.map(p=>{const on=l.includes(p);return'<button data-p="'+p+'" style="background:'+colr(p)+'" aria-pressed="'+on+'"'+(!on&&l.length>=n?' disabled':'')+'>'+p+'</button>'}).join(''):'<p class="note">Find primes in play to fill these slots.</p>'}
+  $('pick').innerHTML=av.length?av.map(p=>{const on=l.includes(p);return'<button data-p="'+p+'" style="'+bg(p)+'" aria-pressed="'+on+'"'+(!on&&l.length>=n?' disabled':'')+'>'+p+'</button>'}).join(''):'<p class="note">Find primes in play to fill these slots.</p>'}
 $('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SLOT[diff])return;const p=+b.dataset.p;let l=loadout(diff);
   if(l.includes(p))l=l.filter(x=>x!=p);else if(l.length<slotsFor(diff))l.push(p);save('bbp-load-'+diff,l.sort((a,b)=>a-b));drawLoad();beep(600,.05)});
 function drawColl(){const k=curCard(),c=card(k),got=c.filter(p=>cset.has(p)).length;
   if(PR.slice(0,25).every(p=>cset.has(p)))earn('k25');if(card(0).every(p=>cset.has(p)))earn('card1');if(cset.size>=100)earn('k100');
-  $('coll').innerHTML=c.map(p=>cset.has(p)?'<i class="got" style="background:'+colr(p)+'">'+p+'</i>':'<i>?</i>').join('');
+  $('coll').innerHTML=c.map(p=>cset.has(p)?'<i class="got" style="'+bg(p)+'">'+p+'</i>':'<i>?</i>').join('');
   drawLoad();$('collN').textContent='Card '+(k+1)+': '+got+' of '+c.length+' found'+(k?' · '+k+' card'+(k>1?'s':'')+' complete':'')+'. Finish a card to unlock bigger numbers.'}
 drawDiff();
 const today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
@@ -421,12 +459,12 @@ function drawBoosts(){if(!G||!G.boosts)return;const live=!G.over&&!G.paused&&!G.
 function render(){drawBoosts();tipCheck();
   const w=$('well');[...w.querySelectorAll('.blk')].forEach(e=>e.remove());
   G.stack.forEach((b,i)=>{const d=document.createElement('div');d.className='blk'+(i==0?' cur':'')+(i==0&&isP(b.rem)?' prime':'');
-    d.className+=b.boost?' boost':'';d.innerHTML=(b.boost?'<span class="tag">'+(b.boost=='slow'?'SLOW':'AUTO')+'</span>':'')+'<span>'+b.rem+'</span>'+(b.chips.length?'<span class="chips">'+b.chips.map(p=>'<i style="background:'+colr(p)+'"></i>').join('')+'</span>':'');w.appendChild(d)});
+    d.className+=b.boost?' boost':'';d.innerHTML=(b.boost?'<span class="tag">'+(b.boost=='slow'?'SLOW':'AUTO')+'</span>':'')+'<span>'+b.rem+'</span>'+(b.chips.length?'<span class="chips">'+b.chips.map(p=>'<i style="'+bg(p)+'">'+p+'</i>').join('')+'</span>':'');w.appendChild(d)});
   $('danger').style.opacity=G.stack.length>=MAX-2?1:0;
   $('score').textContent=G.score.toLocaleString();$('floorK').textContent='Floor '+(G.floor||1)+' · '+(G.sum?'Sum · ':'')+DIFF[G.diff||'normal'].name;$('gem').hidden=!!G.sum;
   $('combo').textContent=G.combo>1?'×'+G.combo:'';
   $('next').textContent=G.over?'–':numAt(G.idx);
-  $('tray').innerHTML=G.tray.map(p=>'<button data-p="'+p+'" style="background:'+colr(p)+'"'+(p==G.newest?' class="new"':'')+' aria-label="Brick '+p+'">'+p+'</button>').join('');
+  $('tray').innerHTML=G.tray.map(p=>'<button data-p="'+p+'" style="'+bg(p)+'"'+(p==G.newest?' class="new"':'')+' aria-label="Brick '+p+'">'+p+'</button>').join('');
   if(G.newest){const k=G.newest;setTimeout(()=>{if(G&&G.newest==k)G.newest=0},900)}
   $('tray').classList.toggle('many',G.tray.length>20);
   $('gem').classList.remove('hint');
@@ -571,13 +609,13 @@ function renderMap(){if(view!='map')return;renderSums();const rows=mapData();
   const by=new Map();rows.forEach(r=>{if(!by.has(r.n))by.set(r.n,[]);by.get(r.n).push(r)});
   const ns=[...by.keys()].sort((a,b)=>a-b);
   $('mgrid').innerHTML=ns.slice(0,400).map(n=>{const f=new Map();by.get(n).forEach(r=>f.set(r.s[0],(f.get(r.s[0])||0)+1));const top=[...f].sort((a,b)=>b[1]-a[1])[0][0];
-    return'<button data-n="'+n+'" style="background:'+colr(top)+'" aria-pressed="'+(n==mapSel)+'" aria-label="'+n+', first brick '+top+'">'+n+'</button>'}).join('');
+    return'<button data-n="'+n+'" style="'+bg(top)+'" aria-pressed="'+(n==mapSel)+'" aria-label="'+n+', first brick '+top+'">'+n+'</button>'}).join('');
   drawDet(by)}
 function drawDet(by){const list=mapSel&&by.get(mapSel);if(!list){$('mdet').innerHTML='';return}
   const m=new Map();list.forEach(r=>{const key=r.s.join('x')+'|'+(r.g||[]).join(',');if(!m.has(key))m.set(key,{s:r.s,g:r.g||[],c:0});m.get(key).c++});
   const ps=[...m.values()].sort((a,b)=>b.c-a.c);
   $('mdet').innerHTML='<h3 style="margin:0 0 4px">'+mapSel+': '+list.length+' smash'+(list.length==1?'':'es')+', '+ps.length+' different path'+(ps.length==1?'':'s')+'</h3>'+
-    ps.slice(0,20).map(p=>'<div class="prow"><div class="bricks">'+p.s.map((q,i)=>(i?'<span>then</span>':'')+'<i class="'+(p.g.includes(i)?'g':'')+'" style="background:'+colr(q)+'">'+q+'</i>').join('')+'</div><div class="c">'+p.c+'×</div></div>').join('')+
+    ps.slice(0,20).map(p=>'<div class="prow"><div class="bricks">'+p.s.map((q,i)=>(i?'<span>then</span>':'')+'<i class="'+(p.g.includes(i)?'g':'')+'" style="'+bg(q)+'">'+q+'</i>').join('')+'</div><div class="c">'+p.c+'×</div></div>').join('')+
     '<p class="note">Gold-edged bricks were grabbed as gems.</p>'}
 $('mgrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mapSel=+b.dataset.n;renderMap();const m=$('mdet');if(m.scrollIntoView)m.scrollIntoView({behavior:'smooth',block:'nearest'})});
 
@@ -673,11 +711,12 @@ function renderHall(){if(view!='hall')return;const rows=gather();
 
 // keep a game across a reload
 function boot(d){try{if(d&&d.G&&!d.G.over&&Array.isArray(d.G.stack)&&Number.isInteger(d.G.seed)&&Array.isArray(d.G.want)){G=d.G;if(!G.boosts)Object.assign(G,{boosts:{slow:0,auto:0},slowT:0,autoN:0,autoAcc:0});if(!DIFF[G.diff]){const dd=DIFF.normal;Object.assign(G,{diff:'normal',mult:1,min:.9,shrink:.975,gap0:3.2})}G.star=false;G.paused=true;render();ovPause()}}catch(e){G=null}
-  if(!G)$('tray').innerHTML=[2,3,5,7].map(p=>'<button style="background:'+colr(p)+'" disabled>'+p+'</button>').join('');sndLabel();drawColl();drawGoals();drawSkins();drawStreak();renderBoard()}
+  if(!G)$('tray').innerHTML=[2,3,5,7].map(p=>'<button style="'+bg(p)+'" disabled>'+p+'</button>').join('');sndLabel();drawColl();drawGoals();drawSkins();drawStreak();renderBoard()}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>({G:G&&!G.over?{...G,star:false}:null}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 }
 </script>
+<script>if("serviceWorker" in navigator&&location.protocol=="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>

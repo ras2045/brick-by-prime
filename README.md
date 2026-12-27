@@ -4,8 +4,14 @@ This folder holds a copy of Brick by Prime that runs on any website, with no Cla
 
 - **index.html**: the whole game. Open it in a browser and it plays.
 - **firestore.rules**: rules for the optional shared boards (see step 2).
+- **manifest.webmanifest, sw.js, icon-*.png**: let players install the game and play offline.
+- **og.png**: the picture shown when the link is shared.
 
 Without step 2, everything works, but each player's star hall, stack map, daily board and visit count only show their own device.
+
+## Install it like an app
+
+On a phone, open the site and choose "Add to Home screen" (Chrome) or Share, then "Add to Home Screen" (Safari). The game then opens full screen and works offline. New versions arrive the next time it's opened online.
 
 ## 1. Put it online (free)
 
