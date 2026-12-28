@@ -235,7 +235,7 @@ nav button,#snd{white-space:nowrap}
       <div class="how">
         <div><b style="background:var(--p2)">2</b><span>The tower grows. Smash the bottom block by tapping bricks that go into it.</span></div>
         <div><b style="background:var(--gold);color:#2a1c00">7</b><span>Can't break it? It holds a prime you don't own yet. Grab the gem: under 100 it joins your tray, and every new one fills your collection.</span></div>
-        <div><b style="background:var(--brick)">×4</b><span>Hit fast and clean to build your combo. A wrong brick drops an extra block on the tower. Grab a gem you already own and it just shows you the brick, no penalty. Clear the whole tower for a big bonus.</span></div>
+        <div><b style="background:var(--brick)">×4</b><span>Hit fast and clean to build your combo. A wrong brick drops an extra block on the tower. Grab a gem when you already own every prime in the block and it smashes it with one of your bricks, so you don't have to find it on the tray. Clear the whole tower for a big bonus.</span></div>
         <div><b style="background:var(--teal)">+</b><span>Blocks marked SLOW or AUTO give you a booster when you smash them, up to 3 of each. Past that they turn into bonus points. Slow tower halves the drop speed for 10 seconds. Auto taps smash the next 5 blocks for you. Keys S and A use them.</span></div>
         <div><b style="background:var(--teal)">Σ</b><span>Sum mode: every block is even. Tap one prime and its partner fills the rest, like 20 = 7 + 13. If what's left isn't prime, it's a miss.</span></div>
         <div><b style="background:var(--ink);color:var(--bg)">★</b><span>Every 20 blocks you climb a floor and get a star round: link gold stars into a constellation. The rarer the shape, the bigger the score.</span></div>
@@ -255,6 +255,8 @@ nav button,#snd{white-space:nowrap}
       <div class="skins" id="skins"></div>
       <div class="cbt"><button class="btn small" id="cbBtn" aria-pressed="false">Colour-blind patterns: off</button>
       <p class="note">Gives every brick a pattern as well as a colour, so you can tell them apart without colour.</p></div>
+      <div class="cbt"><button class="btn small" id="hintBtn" aria-pressed="true">Hints: on</button>
+      <p class="note">When you're stuck for a few seconds, the brick that fits glows. Turn it off for a harder game.</p></div>
       <h2>Daily tower</h2>
       <p>Everyone gets the same tower each day, with the plain 2, 3, 5 and 7 start. A ghost bar races you against the day's top player, or your own best if you're first. Beat your score, then copy your result to show friends.</p>
       <p class="note" id="streakN"></p>
@@ -331,6 +333,7 @@ const PATS=['repeating-linear-gradient(45deg,'+W+' 0 3px,transparent 3px 9px)','
  'repeating-linear-gradient(90deg,'+W+' 0 3px,transparent 3px 8px)','conic-gradient('+W+' 25%,transparent 0 50%,'+W+' 0 75%,transparent 0) 0 0/10px 10px','repeating-linear-gradient(-45deg,'+W+' 0 3px,transparent 3px 9px)',
  'repeating-linear-gradient(45deg,'+K+' 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,'+K+' 0 2px,transparent 2px 7px)','radial-gradient('+K+' 2.2px,transparent 2.7px) 0 0/9px 9px',
  'repeating-linear-gradient(0deg,'+K+' 0 2px,transparent 2px 6px),repeating-linear-gradient(90deg,'+K+' 0 2px,transparent 2px 6px)','repeating-linear-gradient(45deg,'+K+' 0 4px,transparent 4px 10px)'];
+let hintsOn=true;try{hintsOn=JSON.parse(localStorage.getItem('bbp-hints')||'true')!==false}catch(e){}
 let cbOn=false;try{cbOn=JSON.parse(localStorage.getItem('bbp-cb')||'false')===true}catch(e){}
 const patIdx=p=>{let i=0;for(let q=2;q<p;q++){let pr=true;for(let d=2;d*d<=q;d++)if(q%d==0){pr=false;break}if(pr)i++}return i};
 const patMemo=new Map();const pat=p=>{if(!patMemo.has(p))patMemo.set(p,PATS[patIdx(p)%PATS.length]);return patMemo.get(p)};
@@ -381,6 +384,10 @@ document.getElementById('cbBtn').addEventListener('click',()=>{cbOn=!cbOn;try{lo
   document.body.classList.toggle('cb',cbOn);if(G)render();else $('tray').innerHTML=[2,3,5,7].map(p=>'<button style="'+bg(p)+'" disabled>'+p+'</button>').join('');drawColl();renderMap();beep(520,.06)});
 function drawCb(){const b=$('cbBtn');if(!b)return;b.setAttribute('aria-pressed',cbOn);b.textContent='Colour-blind patterns: '+(cbOn?'on':'off')}
 drawCb();
+function drawHints(){const b=$('hintBtn');if(!b)return;b.setAttribute('aria-pressed',hintsOn);b.textContent='Hints: '+(hintsOn?'on':'off')}
+document.getElementById('hintBtn').addEventListener('click',()=>{hintsOn=!hintsOn;try{localStorage.setItem('bbp-hints',JSON.stringify(hintsOn))}catch(e){}drawHints();
+  if(!hintsOn){document.querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'));const t=$('tipbar');if(t)t.hidden=true}});
+drawHints();
 document.getElementById('skins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;skin=b.dataset.s;save('bbp-skin',skin);drawSkins();beep(520,.06)});
 // ---------- day streak ----------
 const ymd=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
@@ -393,7 +400,7 @@ function drawStreak(){const el=$('streakN');if(!el)return;const n=streakNow(),s=
 // ---------- first-game tips ----------
 let tipT=0;
 function tip(t){const e=$('tipbar');if(!e)return;e.textContent=t;e.hidden=false;clearTimeout(tipT);tipT=setTimeout(()=>{e.hidden=true},6000)}
-function tipCheck(){if(!G||!G.first||G.sum||G.over||G.star)return;G.tips=G.tips||{};const b=G.stack[0];
+function tipCheck(){if(!hintsOn||!G||!G.first||G.sum||G.over||G.star)return;G.tips=G.tips||{};const b=G.stack[0];
   if(b&&!G.tips.gem&&!G.tray.some(p=>b.rem%p==0)){G.tips.gem=1;tip('No brick fits? Grab a gem. It gives you a prime you don\'t own yet.')}
   else if(!G.tips.combo&&G.combo>=2){G.tips.combo=1;tip('Fast, clean taps build your combo and multiply your points.')}}
 // difficulty: how fast blocks drop, and how much each point is worth
@@ -468,7 +475,7 @@ function render(){drawBoosts();tipCheck();
   if(G.newest){const k=G.newest;setTimeout(()=>{if(G&&G.newest==k)G.newest=0},900)}
   $('tray').classList.toggle('many',G.tray.length>20);
   $('gem').classList.remove('hint');
-  if(G.first&&G.cleared<20&&idle>3&&!G.over)hint();
+  if(hintsOn&&idle>3&&!G.over)hint();
 }
 function float(t){const e=document.createElement('div');e.className='boom';e.textContent=t;$('well').appendChild(e);setTimeout(()=>e.remove(),800)}
 function call(t){if(calm)return;const e=document.createElement('div');e.className='call';e.textContent=t;$('well').appendChild(e);setTimeout(()=>e.remove(),900)}
@@ -499,7 +506,7 @@ function grab(){if(!G||G.over||G.paused||G.star||G.sum)return;const b=G.stack[0]
     const isNew=!cset.has(p);let done=false;if(isNew){const k=curCard();cset.add(p);coll.push(p);coll.sort((a,b)=>a-b);save('bbp-coll',coll);done=card(k).every(q=>cset.has(q));drawColl()}
     call(done?'Card complete!':isNew?'New brick '+p+'!':'Gem '+p+'!');if(done)setTimeout(()=>float('Bigger numbers next game'),400);chord(done?[523,659,784,1046,1318]:[784,988,1175],.18);
     if(b.rem==1)clearBlock(60,'var(--gold)');else{G.score+=30*G.combo*G.mult;burst('var(--gold)',8);render();squash()}}
-  else{const q=fac(b.rem).find(x=>G.tray.includes(x));tipFrom(q);beep(440,.08,'triangle')}}
+  else{const q=fac(b.rem).find(x=>G.tray.includes(x));if(q)hit(q)}}
 // no penalty: a label floats up off the brick you already own, so you know where to tap
 function tipFrom(p){const el=$('tray').querySelector('[data-p="'+p+'"]')||$('gem');const r=el.getBoundingClientRect();
   const t=document.createElement('div');t.className='tip';t.textContent='You have '+p;t.style.left=(r.left+r.width/2)+'px';t.style.top=(r.top-6)+'px';document.body.appendChild(t);
@@ -512,17 +519,17 @@ $('bSlow').addEventListener('click',useSlow);$('bAuto').addEventListener('click'
 // auto taps act for the player, so the blocks they touch are left out of the stack map
 function autoStep(){const b=G.stack[0];if(!b)return;b.auto=true;const p=G.sum?G.tray.find(x=>isP(b.n-x)):G.tray.find(x=>b.rem%x==0);if(p)hit(p);else grab()}
 addEventListener('keydown',e=>{if(view!='play'||!G)return;if(e.key=='s'||e.key=='S')useSlow();else if(e.key=='a'||e.key=='A')useAuto();else if(e.key==' '){e.preventDefault();grab()}else if(/^[1-9]$/.test(e.key)){const p=G.tray[+e.key-1];if(p)hit(p)}});
-function hint(){const b=G.stack[0];if(!b)return;const p=G.sum?G.tray.find(x=>isP(b.n-x)):G.tray.find(x=>b.rem%x==0);
+function hint(){if(!hintsOn)return;const b=G.stack[0];if(!b)return;const p=G.sum?G.tray.find(x=>isP(b.n-x)):G.tray.find(x=>b.rem%x==0);
   if(p){const el=$('tray').querySelector('[data-p="'+p+'"]');if(el)el.classList.add('hint')}else $('gem').classList.add('hint')}
 function loop(ts){if(!G||G.over){raf=0;return}const dt=last?Math.min(.1,(ts-last)/1000):0;last=ts;
   if(!G.paused&&!G.star){if(G.slowT>0){G.slowT=Math.max(0,G.slowT-dt);G.clock+=dt/2;if(Math.ceil(G.slowT)!=Math.ceil(G.slowT+dt)||!G.slowT)drawBoosts()}else G.clock+=dt;idle+=dt;
     if(G.daily){G.tl=G.tl||[];while(G.tl.length<=G.clock/5&&G.tl.length<400)G.tl.push(G.cleared);drawGhost()}
-    if(G.autoN>0){G.autoAcc+=dt;if(G.autoAcc>=.25){G.autoAcc=0;autoStep()}}if(G.first&&G.cleared<20&&idle>3&&idle-dt<=3)hint();
+    if(G.autoN>0){G.autoAcc+=dt;if(G.autoAcc>=.25){G.autoAcc=0;autoStep()}}if(hintsOn&&idle>3&&idle-dt<=3)hint();
     if(G.clock>=G.next){spawn();G.next=G.clock+G.gap*(G.first&&G.cleared<10?1.4:1);if(G.stack.length>MAX){gameOver();raf=0;return}render()}}
   if(G.star&&view=='play')starTick(dt);
   raf=requestAnimationFrame(loop)}
 function startLoop(){if(raf)cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(loop)}
-function begin(daily,sum){newG=[];$('ovB').hidden=true;G=fresh(daily,sum);if(G.daily){G.tl=[];G.ghost=pickGhost(G.daily)}ghostKey='';drawGhost();if(G.sum){G.gap*=1.25;G.gap0*=1.25;G.min*=1.25;$('best').textContent=(+load('bbp-best-sum-'+G.diff,0)||0).toLocaleString();$('bestK').textContent='Best · Sum '+DIFF[G.diff].name}spawn();spawn();G.next=G.gap*(G.first?1.4:1);last=0;idle=0;$('ov').hidden=true;$('star').hidden=true;render();startLoop();chord([392,523,659],.12);$('tipbar').hidden=true;if(G.first)tip('Tap a brick that goes into the bottom block. 6 breaks with 2 and 3.');else if(G.sum&&!load('bbp-sumtip',0)){save('bbp-sumtip',1);tip('Tap one prime and its partner fills the rest: 10 = 3 + 7.')}}
+function begin(daily,sum){newG=[];$('ovB').hidden=true;G=fresh(daily,sum);if(G.daily){G.tl=[];G.ghost=pickGhost(G.daily)}ghostKey='';drawGhost();if(G.sum){G.gap*=1.25;G.gap0*=1.25;G.min*=1.25;$('best').textContent=(+load('bbp-best-sum-'+G.diff,0)||0).toLocaleString();$('bestK').textContent='Best · Sum '+DIFF[G.diff].name}spawn();spawn();G.next=G.gap*(G.first?1.4:1);last=0;idle=0;$('ov').hidden=true;$('star').hidden=true;render();startLoop();chord([392,523,659],.12);$('tipbar').hidden=true;if(G.first&&hintsOn)tip('Tap a brick that goes into the bottom block. 6 breaks with 2 and 3.');else if(G.sum&&!load('bbp-sumtip',0)){save('bbp-sumtip',1);tip('Tap one prime and its partner fills the rest: 10 = 3 + 7.')}}
 function ovPause(){drawBoosts();$('ovT').textContent='Paused';$('ovP').textContent='Your tower is waiting.';$('ovS').innerHTML='';$('go').textContent='Resume';$('daily').hidden=true;$('sumGo').hidden=true;$('diff').hidden=true;$('copy').hidden=true;$('copyMsg').textContent='';$('ovB').hidden=true;$('ov').hidden=false}
 function stat(v,l){return'<div><b>'+v+'</b><span>'+l+'</span></div>'}
 function gameOver(){G.over=true;flushPaths();beep(90,.5,'sawtooth');buzz([80,60,120]);games++;save('bbp-games',games);
