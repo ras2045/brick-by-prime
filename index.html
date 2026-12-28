@@ -235,7 +235,7 @@ nav button,#snd{white-space:nowrap}
       <div class="how">
         <div><b style="background:var(--p2)">2</b><span>The tower grows. Smash the bottom block by tapping bricks that go into it.</span></div>
         <div><b style="background:var(--gold);color:#2a1c00">7</b><span>Can't break it? It holds a prime you don't own yet. Grab the gem: under 100 it joins your tray, and every new one fills your collection.</span></div>
-        <div><b style="background:var(--brick)">×4</b><span>Hit fast and clean to build your combo. A wrong brick drops an extra block on the tower. Grab a gem when you already own every prime in the block and it smashes it with one of your bricks, so you don't have to find it on the tray. Clear the whole tower for a big bonus.</span></div>
+        <div><b style="background:var(--brick)">×4</b><span>Hit fast and clean to build your combo. A wrong brick drops an extra block on the tower. Grab a gem when you already own every prime in the block and it smashes it with one of your bricks, but your combo drops back to ×1. Tapping the brick yourself scores more. Clear the whole tower for a big bonus.</span></div>
         <div><b style="background:var(--teal)">+</b><span>Blocks marked SLOW or AUTO give you a booster when you smash them, up to 3 of each. Past that they turn into bonus points. Slow tower halves the drop speed for 10 seconds. Auto taps smash the next 5 blocks for you. Keys S and A use them.</span></div>
         <div><b style="background:var(--teal)">Σ</b><span>Sum mode: every block is even. Tap one prime and its partner fills the rest, like 20 = 7 + 13. If what's left isn't prime, it's a miss.</span></div>
         <div><b style="background:var(--ink);color:var(--bg)">★</b><span>Every 20 blocks you climb a floor and get a star round: link gold stars into a constellation. The rarer the shape, the bigger the score.</span></div>
@@ -506,7 +506,9 @@ function grab(){if(!G||G.over||G.paused||G.star||G.sum)return;const b=G.stack[0]
     const isNew=!cset.has(p);let done=false;if(isNew){const k=curCard();cset.add(p);coll.push(p);coll.sort((a,b)=>a-b);save('bbp-coll',coll);done=card(k).every(q=>cset.has(q));drawColl()}
     call(done?'Card complete!':isNew?'New brick '+p+'!':'Gem '+p+'!');if(done)setTimeout(()=>float('Bigger numbers next game'),400);chord(done?[523,659,784,1046,1318]:[784,988,1175],.18);
     if(b.rem==1)clearBlock(60,'var(--gold)');else{G.score+=30*G.combo*G.mult;burst('var(--gold)',8);render();squash()}}
-  else{const q=fac(b.rem).find(x=>G.tray.includes(x));if(q)hit(q)}}
+  // you own every prime here: the gem smashes with one of your bricks, but your combo drops back to x1,
+  // so tapping the right brick yourself still scores far more. The block is left out of the stack map.
+  else{const q=fac(b.rem).find(x=>G.tray.includes(x));if(q){const lost=G.combo>1;G.streak=0;G.combo=1;b.auto=true;hit(q);if(lost)float('Combo reset')}}}
 // no penalty: a label floats up off the brick you already own, so you know where to tap
 function tipFrom(p){const el=$('tray').querySelector('[data-p="'+p+'"]')||$('gem');const r=el.getBoundingClientRect();
   const t=document.createElement('div');t.className='tip';t.textContent='You have '+p;t.style.left=(r.left+r.width/2)+'px';t.style.top=(r.top-6)+'px';document.body.appendChild(t);
