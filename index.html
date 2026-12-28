@@ -180,6 +180,21 @@ nav button,#snd{white-space:nowrap}
 .pick button:disabled{opacity:.35;cursor:default}
 .slots i{width:44px;height:34px;font-size:14px}
 .tip{}@media(prefers-reduced-motion:reduce){.tip{animation:none;transform:translate(-50%,-140%)}.tray button.owned{animation:none;outline:3px solid var(--gold)}.well.shake,.boom,.tray button.new,.blk.cur.hit,.call,.tray button.hint,.gem.hint{animation:none}.boom,.pt,.call,.well.flash::after{display:none}}
+/* while a game runs: one fixed window that fills the screen and can't scroll */
+.pauseB{display:none}
+body.playing{overflow:hidden;overscroll-behavior:none}
+body.playing header,body.playing footer,body.playing .side{display:none}
+body.playing #v-play .game{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;height:var(--app-h,100vh);box-sizing:border-box;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));touch-action:manipulation}
+body.playing #v-play .game>div:first-child{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:560px;margin:0 auto}
+body.playing .hud{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);margin-bottom:6px}
+body.playing .pauseB{display:block;align-self:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:8px;border:2px solid var(--ink);background:transparent;font-weight:900;font-size:15px}
+body.playing .well{flex:1 1 auto;height:auto;min-height:140px}
+body.playing .pad{margin-top:8px;flex:none}
+body.playing .boosts{gap:6px;margin-bottom:6px}body.playing .bst{min-height:38px}
+body.playing .gem{min-height:44px;margin-bottom:6px;font-size:17px}body.playing .gem small{font-size:12px}
+body.playing .tray{gap:6px}
+body.playing .blk{min-height:22px;font-size:clamp(16px,calc(var(--app-h,100vh)*.026),22px)}
+body.playing .tray button{width:var(--bs,50px);height:var(--bs,50px);min-width:0;min-height:0;padding:0;font-size:calc(var(--bs,50px)*.38)}
 </style>
 </head>
 <body>
@@ -198,6 +213,7 @@ nav button,#snd{white-space:nowrap}
   <div class="game">
     <div>
       <div class="hud">
+        <button class="pauseB" id="pauseB" aria-label="Pause the game">II</button>
         <div><div class="k" id="floorK">Score</div><div class="v" id="score">0</div></div>
         <div style="text-align:center"><div class="nextb"><span class="k">Next</span><b id="next">–</b></div><div class="combo" id="combo"></div></div>
         <div style="text-align:end"><div class="k" id="bestK">Best</div><div class="v" id="best">0</div></div>
@@ -351,7 +367,7 @@ $('snd').addEventListener('click',()=>{mute=!mute;try{localStorage.setItem('bbp-
 
 // tabs
 let view='play';
-function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id=='v-'+v));if(v!='play'){if(v=='hall')renderHall();else renderMap();if(G&&!G.over&&!G.star&&!G.paused){G.paused=true;ovPause()}}}
+function show(v){view=v;setTimeout(setPlaying,0);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id=='v-'+v));if(v!='play'){if(v=='hall')renderHall();else renderMap();if(G&&!G.over&&!G.star&&!G.paused){G.paused=true;ovPause()}}}
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
 
 // saved on this device
@@ -459,7 +475,17 @@ function fresh(daily,sum){const k=daily||sum?0:curCard(),c=card(k);
   return{...range,diff:daily?'normal':diff,mult:dd.mult,min:dd.min,shrink:dd.shrink,gap0:dd.gap,floor:1,stack:[],tray:sum?[3,5,7]:BASE4.concat(daily?[]:loadout(diff)).sort((a,b)=>a-b),score:0,combo:1,streak:0,bestCombo:1,boosts:{slow:0,auto:0},slowT:0,autoN:0,autoAcc:0,gems:0,cleared:0,gap:dd.gap,clock:0,next:1,over:false,paused:false,star:false,newest:0,
   seed:daily?daily*2654435761|0:(Math.random()*4294967296)|0,idx:0,daily:daily||0,sum:!!sum,first:games==0&&!sum}}
 function spawn(){const i=G.idx,n=numAt(G.idx++);if(G.sum){let add=0;for(const p of PR){if(p>=100||p>n-3)break;if(p>2&&!G.tray.includes(p)){G.tray.push(p);add=p}}if(add){G.tray.sort((a,b)=>a-b);G.newest=add}}const bt=rAt(G.seed,i,9)<.08?(rAt(G.seed,i,10)<.5?'slow':'auto'):null;G.stack.push(bt?{n,rem:n,chips:[],boost:bt}:{n,rem:n,chips:[]});G.peak=Math.max(G.peak||0,G.stack.length)}
-function drawBoosts(){if(!G||!G.boosts)return;const live=!G.over&&!G.paused&&!G.star;
+// lock the screen into one game window while a game runs; let it scroll again when paused or over
+function setPlaying(){const on=!!(view=='play'&&G&&!G.over&&!G.paused);const was=document.body.classList.contains('playing');
+  if(on!=was){document.body.classList.toggle('playing',on);if(on){try{scrollTo(0,0)}catch(e){}fitTray()}else $('tray').style.removeProperty('--bs')}}
+function appH(){document.documentElement.style.setProperty('--app-h',(window.visualViewport?visualViewport.height:innerHeight)+'px');fitTray()}
+// size the palette bricks so every brick fits in about 30% of the screen, whatever its size
+function fitTray(){const tr=$('tray');if(!tr||!document.body.classList.contains('playing'))return;const n=tr.children.length;if(!n)return;
+  const W=tr.clientWidth,H=(window.visualViewport?visualViewport.height:innerHeight),g=6,maxH=Math.max(96,H*.3);let s=58;
+  for(;s>32;s-=2){const cols=Math.max(1,Math.floor((W+g)/(s+g))),rows=Math.ceil(n/cols);if(rows*(s+g)-g<=maxH)break}
+  tr.style.setProperty('--bs',s+'px')}
+addEventListener('resize',appH);if(window.visualViewport)visualViewport.addEventListener('resize',appH);
+function drawBoosts(){setPlaying();if(!G||!G.boosts)return;const live=!G.over&&!G.paused&&!G.star;
   $('nSlow').textContent=G.slowT>0?Math.ceil(G.slowT)+'s':G.boosts.slow;$('nAuto').textContent=G.autoN>0?G.autoN+' left':G.boosts.auto;
   $('bSlow').disabled=!(live&&(G.slowT>0||G.boosts.slow>0));$('bAuto').disabled=!(live&&(G.autoN>0||G.boosts.auto>0));
   $('bSlow').classList.toggle('on',G.slowT>0);$('bAuto').classList.toggle('on',G.autoN>0);$('well').classList.toggle('slowmo',G.slowT>0)}
@@ -471,7 +497,9 @@ function render(){drawBoosts();tipCheck();
   $('score').textContent=G.score.toLocaleString();$('floorK').textContent='Floor '+(G.floor||1)+' · '+(G.sum?'Sum · ':'')+DIFF[G.diff||'normal'].name;$('gem').hidden=!!G.sum;
   $('combo').textContent=G.combo>1?'×'+G.combo:'';
   $('next').textContent=G.over?'–':numAt(G.idx);
-  $('tray').innerHTML=G.tray.map(p=>'<button data-p="'+p+'" style="'+bg(p)+'"'+(p==G.newest?' class="new"':'')+' aria-label="Brick '+p+'">'+p+'</button>').join('');
+  {const tr=$('tray'),key=G.tray.join(',')+'|'+G.newest+'|'+cbOn;
+   if(tr.dataset.k!==key||!tr.querySelector('[data-p]')){tr.innerHTML=G.tray.map(p=>'<button data-p="'+p+'" style="'+bg(p)+'"'+(p==G.newest?' class="new"':'')+' aria-label="Brick '+p+'">'+p+'</button>').join('');tr.dataset.k=key;fitTray()}
+   else tr.querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'))}
   if(G.newest){const k=G.newest;setTimeout(()=>{if(G&&G.newest==k)G.newest=0},900)}
   $('tray').classList.toggle('many',G.tray.length>20);
   $('gem').classList.remove('hint');
@@ -535,7 +563,7 @@ function startLoop(){if(raf)cancelAnimationFrame(raf);last=0;raf=requestAnimatio
 function begin(daily,sum){newG=[];$('ovB').hidden=true;G=fresh(daily,sum);if(G.daily){G.tl=[];G.ghost=pickGhost(G.daily)}ghostKey='';drawGhost();if(G.sum){G.gap*=1.25;G.gap0*=1.25;G.min*=1.25;$('best').textContent=(+load('bbp-best-sum-'+G.diff,0)||0).toLocaleString();$('bestK').textContent='Best · Sum '+DIFF[G.diff].name}spawn();spawn();G.next=G.gap*(G.first?1.4:1);last=0;idle=0;$('ov').hidden=true;$('star').hidden=true;render();startLoop();chord([392,523,659],.12);$('tipbar').hidden=true;if(G.first&&hintsOn)tip('Tap a brick that goes into the bottom block. 6 breaks with 2 and 3.');else if(G.sum&&!load('bbp-sumtip',0)){save('bbp-sumtip',1);tip('Tap one prime and its partner fills the rest: 10 = 3 + 7.')}}
 function ovPause(){drawBoosts();$('ovT').textContent='Paused';$('ovP').textContent='Your tower is waiting.';$('ovS').innerHTML='';$('go').textContent='Resume';$('daily').hidden=true;$('sumGo').hidden=true;$('diff').hidden=true;$('copy').hidden=true;$('copyMsg').textContent='';$('ovB').hidden=true;$('ov').hidden=false}
 function stat(v,l){return'<div><b>'+v+'</b><span>'+l+'</span></div>'}
-function gameOver(){G.over=true;flushPaths();beep(90,.5,'sawtooth');buzz([80,60,120]);games++;save('bbp-games',games);
+function gameOver(){G.over=true;setPlaying();flushPaths();beep(90,.5,'sawtooth');buzz([80,60,120]);games++;save('bbp-games',games);
   flushSums();const bk=G.sum?'bbp-best-sum-'+G.diff:bestKey(G.diff),old=+load(bk,0)||0,newBest=G.score>old;if(newBest)save(bk,G.score);
   let slotMsg='';if(!G.daily&&!G.sum&&SLOT[G.diff]){const s0=slotsFor(G.diff);if(G.floor>bestFloor(G.diff))save('bbp-bestfloor-'+G.diff,G.floor);if(slotsFor(G.diff)>s0){slotMsg=' You earned a new starting slot!';earn('slot')}}
   drawDiff();
@@ -548,6 +576,8 @@ function gameOver(){G.over=true;flushPaths();beep(90,.5,'sawtooth');buzz([80,60,
   if(newG.length){$('ovP').textContent+=' New goal'+(newG.length>1?'s':'')+': '+newG.slice(0,3).join(', ')+(newG.length>3?' and '+(newG.length-3)+' more':'')+'.';newG=[]}
   $('ovB').hidden=!G.daily;if(G.daily)renderBoard();
   $('go').textContent='Play again';$('sumGo').hidden=false;$('daily').hidden=false;$('diff').hidden=false;$('copy').hidden=!G.daily;$('copyMsg').textContent='';$('ov').hidden=false;if(newBest)chord([523,659,784,1046,1318],.2)}
+$('pauseB').addEventListener('click',()=>{if(G&&!G.over&&!G.paused&&!G.star){G.paused=true;ovPause()}});
+appH();
 $('go').addEventListener('click',()=>{if(G&&G.paused&&!G.over){G.paused=false;last=0;$('ov').hidden=true;drawBoosts();startLoop()}else begin(0)});
 $('daily').addEventListener('click',()=>begin(today()));
 $('sumGo').addEventListener('click',()=>begin(0,true));
